@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -59,6 +59,9 @@ export const ClientPortalModal: React.FC<ClientPortalModalProps> = ({
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'podcast' | 'reels' | 'commercial'>('all');
 
+  const selectedProjectIdRef = useRef<string | null>(null);
+  const hasRecordedInitialViewRef = useRef<boolean>(false);
+
   // Copied link indicator
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -79,19 +82,29 @@ export const ClientPortalModal: React.FC<ClientPortalModalProps> = ({
   useEffect(() => {
     if (!isOpen || !user?.email) {
       setDeliverables([]);
+      setSelectedProjectId(null);
+      selectedProjectIdRef.current = null;
+      hasRecordedInitialViewRef.current = false;
       setLoading(false);
       return;
     }
 
     setLoading(true);
+    hasRecordedInitialViewRef.current = false;
     const unsubscribe = subscribeClientDeliverables(
       user.email,
       (items) => {
         setDeliverables(items);
         setLoading(false);
-        if (items.length > 0 && !selectedProjectId) {
+        if (items.length > 0 && !selectedProjectIdRef.current) {
+          selectedProjectIdRef.current = items[0].id;
           setSelectedProjectId(items[0].id);
-          recordDeliverableView(items[0]);
+        }
+        if (items.length > 0 && !hasRecordedInitialViewRef.current) {
+          hasRecordedInitialViewRef.current = true;
+          const activeItem =
+            items.find((i) => i.id === selectedProjectIdRef.current) || items[0];
+          recordDeliverableView(activeItem);
         }
       },
       (err) => {
@@ -120,8 +133,11 @@ export const ClientPortalModal: React.FC<ClientPortalModalProps> = ({
   if (!isOpen) return null;
 
   const handleSelectProject = (item: DeliverableItem) => {
-    setSelectedProjectId(item.id);
-    recordDeliverableView(item);
+    if (selectedProjectIdRef.current !== item.id) {
+      selectedProjectIdRef.current = item.id;
+      setSelectedProjectId(item.id);
+      recordDeliverableView(item);
+    }
   };
 
   const handleCopyLink = (link: string, id: string) => {

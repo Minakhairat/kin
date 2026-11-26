@@ -33,10 +33,10 @@ export const Header: React.FC<HeaderProps> = ({
 
   const navLinks = [
     { href: '#services', label: lang === 'ar' ? 'الخدمات' : 'Services' },
-    { href: '#pricing', label: lang === 'ar' ? 'الباكدجات والأسعار' : 'Pricing' },
+    { href: '#pricing', label: lang === 'ar' ? 'الباكدجات' : 'Pricing' },
     { href: '#portfolio', label: lang === 'ar' ? 'إنستجرام KIN' : 'Instagram' },
     { href: '#reviews', label: lang === 'ar' ? 'آراء العملاء' : 'Reviews' },
-    { href: '#studio', label: lang === 'ar' ? 'الاستوديو' : 'The Studio' },
+    { href: '#studio', label: lang === 'ar' ? 'الاستوديو' : 'Studio' },
     { href: '#contact', label: lang === 'ar' ? 'تواصل معنا' : 'Contact' },
   ];
 
@@ -65,28 +65,28 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header ref={headerRef} className="sticky top-0 z-40 bg-white/95 dark:bg-[#141211]/95 backdrop-blur-md border-b border-black/8 dark:border-white/10 transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-20 sm:h-24 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 h-20 flex items-center justify-between gap-2 lg:gap-4">
         
         {/* Zone 1: Brand Wordmark & Logo (Crisp light/dark auto-switching) */}
-        <a href="#" onClick={(e) => handleNavClick(e, '#')} className="flex items-center gap-3 shrink-0 group py-2">
+        <a href="#" onClick={(e) => handleNavClick(e, '#')} className="flex items-center gap-2 shrink-0 group py-1.5">
           {/* Light Mode Logo (transparent, black typography with red dot) */}
           <img
             src={COMPANY_INFO.logo}
             alt="Kin Media Production - KEEP IT NEAT"
-            className="h-10 sm:h-14 w-auto object-contain transition-transform duration-200 group-hover:scale-105 dark:hidden"
+            className="h-10 sm:h-12 w-auto object-contain transition-transform duration-200 group-hover:scale-105 dark:hidden"
             referrerPolicy="no-referrer"
           />
           {/* Dark Mode Logo (transparent, glowing white typography with vibrant red dot) */}
           <img
             src={COMPANY_INFO.logoDark}
             alt="Kin Media Production - KEEP IT NEAT"
-            className="h-10 sm:h-14 w-auto object-contain transition-transform duration-200 group-hover:scale-105 hidden dark:block"
+            className="h-10 sm:h-12 w-auto object-contain transition-transform duration-200 group-hover:scale-105 hidden dark:block"
             referrerPolicy="no-referrer"
           />
         </a>
 
         {/* Zone 2: Nav Links */}
-        <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#141211]/80 dark:text-white/80">
+        <nav className="hidden lg:flex items-center gap-4 xl:gap-6 text-[13px] xl:text-sm font-medium text-[#141211]/80 dark:text-white/80 min-w-0">
           {navLinks.map((link) => (
             <a
               key={link.href}
@@ -100,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         {/* Zone 3: Actions (Quick App Install + Portal + Theme + Lang + CTA) */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
           <PWAInstallButton lang={lang} variant="header" />
           
           {/* Client & Admin Portal Quick Access */}
@@ -108,28 +108,31 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="flex items-center gap-1.5">
               {isAdmin ? (
                 <button
+                  type="button"
                   onClick={onOpenAdminPortal}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-[#C82626] text-white hover:bg-[#a51e1e] transition-all shadow-sm cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-bold rounded-lg bg-[#C82626] text-white hover:bg-[#a51e1e] transition-all shadow-sm cursor-pointer whitespace-nowrap shrink-0"
                   title={lang === 'ar' ? 'لوحة تحكم الأدمن وإدارة الروابط' : 'Admin Portal'}
                 >
-                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden sm:inline">{lang === 'ar' ? 'لوحة الأدمن' : 'Admin'}</span>
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={onOpenClientPortal}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-sm cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-sm cursor-pointer whitespace-nowrap shrink-0"
                   title={lang === 'ar' ? 'ملفات الشغل والتسليمات' : 'My Deliverables'}
                 >
-                  <Film className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">{lang === 'ar' ? 'شغلي والتسليمات' : 'Deliverables'}</span>
+                  <Film className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{lang === 'ar' ? 'تسليماتي' : 'Deliverables'}</span>
                 </button>
               )}
 
               {/* User Account Button */}
               <button
+                type="button"
                 onClick={onOpenAuth}
-                className="p-1 rounded-full border border-black/15 dark:border-white/20 hover:border-[#C82626] transition-all cursor-pointer"
+                className="h-9 w-9 flex items-center justify-center rounded-full border border-black/15 dark:border-white/20 hover:border-[#C82626] transition-all cursor-pointer shrink-0"
                 title={user.email || 'Account'}
               >
                 {user.photoURL ? (
@@ -143,13 +146,14 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           ) : (
             <button
+              type="button"
               onClick={onOpenAuth}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-black/15 dark:border-white/20 text-[#141211] dark:text-white bg-black/3 dark:bg-white/5 hover:border-[#C82626] dark:hover:border-[#C82626] transition-all cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-bold rounded-lg border border-black/15 dark:border-white/20 text-[#141211] dark:text-white bg-black/3 dark:bg-white/5 hover:border-[#C82626] dark:hover:border-[#C82626] transition-all cursor-pointer whitespace-nowrap shrink-0"
               title={lang === 'ar' ? 'تسجيل الدخول / استلام شغلك' : 'Client & Admin Portal'}
             >
-              <LogIn className="w-3.5 h-3.5 text-[#C82626]" />
+              <LogIn className="w-3.5 h-3.5 text-[#C82626] shrink-0" />
               <span className="hidden sm:inline">
-                {lang === 'ar' ? 'بوابة العملاء / استلام شغلك' : 'Client Portal'}
+                {lang === 'ar' ? 'بوابة العملاء' : 'Client Portal'}
               </span>
               <span className="sm:hidden">{lang === 'ar' ? 'دخول' : 'Login'}</span>
             </button>
@@ -157,8 +161,9 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Cinema Dark / Light Theme Toggle */}
           <button
+            type="button"
             onClick={onToggleTheme}
-            className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border border-black/15 dark:border-white/20 text-[#141211] dark:text-white bg-black/3 dark:bg-white/10 hover:bg-black/8 dark:hover:bg-white/15 transition-all cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center h-9 w-9 text-xs font-semibold rounded-lg border border-black/15 dark:border-white/20 text-[#141211] dark:text-white bg-black/3 dark:bg-white/10 hover:bg-black/8 dark:hover:bg-white/15 transition-all cursor-pointer shrink-0"
             title={
               theme === 'dark'
                 ? lang === 'ar' ? 'التحويل للوضع النهاري' : 'Switch to Light Mode'
@@ -167,22 +172,17 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Toggle Cinema Theme"
           >
             {theme === 'dark' ? (
-              <>
-                <Sun className="w-3.5 h-3.5 text-amber-400" />
-                <span className="hidden md:inline font-mono">{lang === 'ar' ? 'نهاري' : 'Light'}</span>
-              </>
+              <Sun className="w-4 h-4 text-amber-400" />
             ) : (
-              <>
-                <Moon className="w-3.5 h-3.5 text-[#C82626]" />
-                <span className="hidden md:inline font-mono">{lang === 'ar' ? 'سينما دارك' : 'Dark'}</span>
-              </>
+              <Moon className="w-4 h-4 text-[#C82626]" />
             )}
           </button>
 
           {/* Language Switch */}
           <button
+            type="button"
             onClick={onToggleLang}
-            className="px-2.5 sm:px-3 py-1.5 text-xs font-semibold uppercase tracking-wider rounded-lg border border-black/15 dark:border-white/20 text-[#141211] dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center h-9 px-2.5 text-xs font-semibold uppercase tracking-wider rounded-lg border border-black/15 dark:border-white/20 text-[#141211] dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             title="Switch Language"
           >
             {lang === 'ar' ? 'EN' : 'عربي'}
@@ -190,10 +190,11 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Book Session CTA */}
           <button
+            type="button"
             onClick={() => onOpenBooking()}
-            className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#C82626] hover:bg-[#a51e1e] active:scale-[0.98] transition-all rounded-lg shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden sm:inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-bold text-white bg-[#C82626] hover:bg-[#a51e1e] active:scale-[0.98] transition-all rounded-lg shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Calendar className="w-4 h-4" />
+            <Calendar className="w-3.5 h-3.5 shrink-0" />
             <span>{lang === 'ar' ? 'احجز جلستك' : 'Book Session'}</span>
           </button>
 
@@ -203,7 +204,7 @@ export const Header: React.FC<HeaderProps> = ({
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="sm:hidden p-2 text-white bg-[#C82626] rounded-lg"
+            className="sm:hidden inline-flex items-center justify-center h-9 w-9 text-white bg-[#C82626] rounded-lg shrink-0"
             aria-label="WhatsApp"
           >
             <PhoneCall className="w-4 h-4" />
@@ -211,11 +212,12 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Mobile hamburger */}
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 text-[#141211] dark:text-white hover:bg-black/5 dark:hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+            className="lg:hidden inline-flex items-center justify-center h-9 w-9 text-[#141211] dark:text-white hover:bg-black/5 dark:hover:bg-white/10 rounded-lg transition-colors cursor-pointer shrink-0"
             aria-label="Toggle menu"
           >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </div>

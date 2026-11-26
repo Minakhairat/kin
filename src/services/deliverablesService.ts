@@ -10,6 +10,7 @@ import {
   where,
   orderBy,
   onSnapshot,
+  increment,
   Unsubscribe,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, MASTER_ADMIN_EMAIL, isMasterAdminEmail, cleanForFirestore } from '../lib/firebase';
@@ -318,42 +319,42 @@ export async function updateDeliverable(
 }
 
 /**
- * Client: Record view access
+ * Client: Record view access (fires when client opens a project in Client Portal)
  */
 export async function recordDeliverableView(item: DeliverableItem): Promise<void> {
-  const path = `deliverables/${item.id}`;
+  const now = new Date().toISOString();
   updateLocalDeliverable(item.id, {
     viewCount: (item.viewCount || 0) + 1,
-    lastViewedAt: new Date().toISOString(),
+    lastViewedAt: now,
   });
 
   try {
     await updateDoc(doc(db, 'deliverables', item.id), {
-      viewCount: (item.viewCount || 0) + 1,
-      lastViewedAt: new Date().toISOString(),
+      viewCount: increment(1),
+      lastViewedAt: now,
     });
-  } catch {
-    // safe fallback
+  } catch (err) {
+    console.warn('recordDeliverableView notice:', err);
   }
 }
 
 /**
- * Client: Record download click
+ * Client: Record download click (fires when client clicks the primary 4K files download/open button)
  */
 export async function recordDeliverableDownload(item: DeliverableItem): Promise<void> {
-  const path = `deliverables/${item.id}`;
+  const now = new Date().toISOString();
   updateLocalDeliverable(item.id, {
     downloadCount: (item.downloadCount || 0) + 1,
-    lastViewedAt: new Date().toISOString(),
+    lastViewedAt: now,
   });
 
   try {
     await updateDoc(doc(db, 'deliverables', item.id), {
-      downloadCount: (item.downloadCount || 0) + 1,
-      lastViewedAt: new Date().toISOString(),
+      downloadCount: increment(1),
+      lastViewedAt: now,
     });
-  } catch {
-    // safe fallback
+  } catch (err) {
+    console.warn('recordDeliverableDownload notice:', err);
   }
 }
 

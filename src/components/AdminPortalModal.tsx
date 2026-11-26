@@ -30,7 +30,12 @@ import {
   Sparkles,
   Layers,
   Send,
-  Timer
+  Timer,
+  Maximize2,
+  Minimize2,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen
 } from 'lucide-react';
 import { Language } from '../types';
 import { useAuth } from '../context/AuthContext';
@@ -82,6 +87,9 @@ export const AdminPortalModal: React.FC<AdminPortalModalProps> = ({
   const { user, isAdmin } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const [deliverables, setDeliverables] = useState<DeliverableItem[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -330,14 +338,26 @@ export const AdminPortalModal: React.FC<AdminPortalModalProps> = ({
   const totalDownloads = deliverables.reduce((acc, curr) => acc + (curr.downloadCount || 0), 0);
 
   // Clients directory map
-  const clientEmailMap = new Map<string, { count: number; name?: string; phone?: string; lastDate?: string }>();
+  const clientEmailMap = new Map<
+    string,
+    { count: number; totalViews: number; totalDownloads: number; name?: string; phone?: string; lastDate?: string }
+  >();
   deliverables.forEach((item) => {
     const e = item.clientEmail.toLowerCase();
     const existing = clientEmailMap.get(e);
     if (!existing) {
-      clientEmailMap.set(e, { count: 1, name: item.clientName, phone: item.clientPhone, lastDate: item.createdAt });
+      clientEmailMap.set(e, {
+        count: 1,
+        totalViews: item.viewCount || 0,
+        totalDownloads: item.downloadCount || 0,
+        name: item.clientName,
+        phone: item.clientPhone,
+        lastDate: item.createdAt,
+      });
     } else {
       existing.count += 1;
+      existing.totalViews += item.viewCount || 0;
+      existing.totalDownloads += item.downloadCount || 0;
       if (!existing.name && item.clientName) existing.name = item.clientName;
       if (!existing.phone && item.clientPhone) existing.phone = item.clientPhone;
     }
@@ -378,217 +398,349 @@ export const AdminPortalModal: React.FC<AdminPortalModalProps> = ({
     }
   };
 
+  const navGroups: {
+    groupTitle: string;
+    items: {
+      id: AdminTab;
+      label: string;
+      icon: React.ReactNode;
+      badge?: number;
+      activeClass: string;
+      onSelect?: () => void;
+    }[];
+  }[] = [
+    {
+      groupTitle: lang === 'ar' ? 'نظرة عامة والتسليمات' : 'Overview & Projects',
+      items: [
+        {
+          id: 'dashboard',
+          label: lang === 'ar' ? 'الداشبورد' : 'Dashboard',
+          icon: <TrendingUp className="w-4 h-4 shrink-0" />,
+          activeClass: 'bg-[#C82626] text-white shadow-sm',
+        },
+        {
+          id: 'list',
+          label: lang === 'ar' ? 'المشاريع والتسليمات' : 'Deliverables',
+          icon: <FolderGit2 className="w-4 h-4 shrink-0" />,
+          badge: deliverables.length,
+          activeClass: 'bg-[#C82626] text-white shadow-sm',
+          onSelect: () => resetForm(),
+        },
+        {
+          id: 'add',
+          label: editingId
+            ? lang === 'ar' ? 'تعديل المشروع' : 'Edit Project'
+            : lang === 'ar' ? 'إضافة رابط جديد' : 'New Link',
+          icon: <Plus className="w-4 h-4 shrink-0" />,
+          activeClass: 'bg-[#C82626] text-white shadow-sm',
+          onSelect: () => {
+            if (editingId) resetForm();
+          },
+        },
+        {
+          id: 'clients',
+          label: lang === 'ar' ? 'العملاء' : 'Clients',
+          icon: <Users className="w-4 h-4 shrink-0" />,
+          badge: clientEmailMap.size,
+          activeClass: 'bg-[#C82626] text-white shadow-sm',
+        },
+      ],
+    },
+    {
+      groupTitle: lang === 'ar' ? 'المالية والتشغيل' : 'Finance & Operations',
+      items: [
+        {
+          id: 'financials',
+          label: lang === 'ar' ? 'الحسابات (P&L)' : 'Financials (P&L)',
+          icon: <TrendingUp className="w-4 h-4 shrink-0" />,
+          activeClass: 'bg-emerald-600 text-white shadow-sm',
+        },
+        {
+          id: 'invoices',
+          label: lang === 'ar' ? 'سجل الفواتير وعروض الأسعار' : 'Invoices Hub',
+          icon: <Receipt className="w-4 h-4 shrink-0" />,
+          activeClass: 'bg-amber-600 text-white shadow-sm',
+        },
+        {
+          id: 'calendar',
+          label: lang === 'ar' ? 'جدول الحجوزات' : 'Studio Schedule',
+          icon: <Calendar className="w-4 h-4 shrink-0" />,
+          activeClass: 'bg-blue-600 text-white shadow-sm',
+        },
+        {
+          id: 'gear',
+          label: lang === 'ar' ? 'عهدة المعدات' : 'Gear Inventory',
+          icon: <Camera className="w-4 h-4 shrink-0" />,
+          activeClass: 'bg-purple-600 text-white shadow-sm',
+        },
+      ],
+    },
+    {
+      groupTitle: lang === 'ar' ? 'الموقع والعروض' : 'Website & CMS',
+      items: [
+        {
+          id: 'pricing_cms',
+          label: lang === 'ar' ? 'الأسعار والعروض' : 'Pricing & Deals',
+          icon: <Tag className="w-4 h-4 shrink-0" />,
+          activeClass: 'bg-rose-600 text-white shadow-sm',
+        },
+        {
+          id: 'reviews',
+          label: lang === 'ar' ? 'اعتماد التقييمات' : 'Reviews CMS',
+          icon: <Star className="w-4 h-4 shrink-0" />,
+          activeClass: 'bg-amber-600 text-white shadow-sm',
+        },
+      ],
+    },
+  ];
+
+  const activeNavItem = navGroups.flatMap((g) => g.items).find((item) => item.id === activeTab);
+
+  const handleSelectNav = (item: (typeof navGroups)[number]['items'][number]) => {
+    setActiveTab(item.id);
+    if (item.onSelect) item.onSelect();
+    setIsMobileSidebarOpen(false);
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md animate-fade-in ${
+        isFullscreen ? 'p-0' : 'p-2 sm:p-4'
+      }`}
+    >
       <div
-        className="relative w-full max-w-6xl h-[94vh] bg-[#FAFAFA] dark:bg-[#141211] rounded-2xl shadow-2xl border border-black/10 dark:border-white/10 flex flex-col overflow-hidden text-[#141211] dark:text-white"
+        className={`relative w-full bg-[#FAFAFA] dark:bg-[#141211] shadow-2xl flex flex-col overflow-hidden text-[#141211] dark:text-white transition-all duration-200 ${
+          isFullscreen
+            ? 'max-w-none h-screen rounded-none border-0'
+            : 'max-w-6xl h-[94vh] rounded-2xl border border-black/10 dark:border-white/10'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="p-5 sm:p-6 bg-gradient-to-r from-[#141211] via-[#1c1817] to-[#2b1f1d] text-white flex items-center justify-between border-b border-white/10 shrink-0">
-          <div className="flex items-center gap-3.5">
-            <div className="p-2.5 rounded-xl bg-[#C82626] text-white shadow-md">
-              <ShieldCheck className="w-6 h-6" />
+        <div className="px-3.5 py-3.5 sm:px-6 sm:py-4 bg-gradient-to-r from-[#141211] via-[#1c1817] to-[#2b1f1d] text-white flex items-center justify-between gap-2.5 sm:gap-3 border-b border-white/10 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            {/* Mobile/Tablet Drawer Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsMobileSidebarOpen((prev) => !prev)}
+              className="lg:hidden p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer border border-white/10 shrink-0"
+              title={lang === 'ar' ? 'فتح / إغلاق القائمة' : 'Toggle Menu'}
+              aria-label={lang === 'ar' ? 'فتح / إغلاق القائمة' : 'Toggle Menu'}
+            >
+              {isMobileSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+
+            {/* Desktop Sidebar Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsDesktopSidebarOpen((prev) => !prev)}
+              className="hidden lg:inline-flex p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer border border-white/10 shrink-0"
+              title={
+                isDesktopSidebarOpen
+                  ? lang === 'ar' ? 'إغلاق القائمة الجانبية لتوسيع الشاشة' : 'Collapse Sidebar'
+                  : lang === 'ar' ? 'فتح القائمة الجانبية' : 'Expand Sidebar'
+              }
+              aria-label={
+                isDesktopSidebarOpen
+                  ? lang === 'ar' ? 'إغلاق القائمة الجانبية' : 'Collapse Sidebar'
+                  : lang === 'ar' ? 'فتح القائمة الجانبية' : 'Expand Sidebar'
+              }
+            >
+              {isDesktopSidebarOpen ? (
+                <PanelLeftClose className="w-5 h-5 rtl:rotate-180" />
+              ) : (
+                <PanelLeftOpen className="w-5 h-5 rtl:rotate-180" />
+              )}
+            </button>
+
+            <div className="hidden sm:flex p-2 rounded-xl bg-[#C82626] text-white shadow-md shrink-0">
+              <ShieldCheck className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg sm:text-xl font-black tracking-tight">
-                  {lang === 'ar' ? 'لوحة تحكم استوديو KIN — نظام إدارة التسليمات والعملاء' : 'KIN Studio Executive Admin Suite'}
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm sm:text-base lg:text-lg font-black tracking-tight leading-snug truncate">
+                  {lang === 'ar' ? 'لوحة تحكم استوديو KIN' : 'KIN Studio Admin Suite'}
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#C82626] text-[10px] font-bold text-white uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-full bg-[#C82626] text-[10px] font-bold text-white uppercase tracking-wider shrink-0 whitespace-nowrap">
                   Admin Pro
                 </span>
               </div>
-              <p className="text-xs text-white/70 mt-0.5">
+              <p className="text-[11px] text-white/70 mt-0.5 truncate hidden sm:block">
                 {lang === 'ar'
-                  ? 'إدارة الروابط المحمية، إرسال إشعارات الواتساب، متابعة إحصائيات التحميل، ومراجعات العملاء'
-                  : 'Manage encrypted links, send WhatsApp notifications, track downloads & client feedback'}
+                  ? 'إدارة التسليمات، الفواتير، الحسابات، الجدول، والعروض الترويجية'
+                  : 'Manage deliverables, invoices, financials, schedule & promotions'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               onClick={onOpenClientPortal}
-              className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer border border-white/10"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer border border-white/10 whitespace-nowrap shrink-0"
               title={lang === 'ar' ? 'معاينة شاشة العميل' : 'Preview Client View'}
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'معاينة شاشة العميل' : 'Client View'}</span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">{lang === 'ar' ? 'معاينة شاشة العميل' : 'Client View'}</span>
+              <span className="sm:hidden">{lang === 'ar' ? 'شاشة العميل' : 'Client'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsFullscreen((prev) => !prev)}
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white/85 hover:text-white transition-colors cursor-pointer border border-white/10 shrink-0"
+              title={
+                isFullscreen
+                  ? lang === 'ar' ? 'تصغير لحجم النافذة' : 'Exit Fullscreen'
+                  : lang === 'ar' ? 'تكبير لملء الشاشة' : 'Fullscreen'
+              }
+              aria-label={
+                isFullscreen
+                  ? lang === 'ar' ? 'تصغير لحجم النافذة' : 'Exit Fullscreen'
+                  : lang === 'ar' ? 'تكبير لملء الشاشة' : 'Fullscreen'
+              }
+            >
+              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer"
+              className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer shrink-0"
+              aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Navigation Tabs Bar */}
-        <div className="flex items-center justify-between px-6 py-2.5 bg-white dark:bg-[#1a1716] border-b border-black/8 dark:border-white/10 shrink-0 overflow-x-auto gap-2">
-          <div className="flex items-center gap-1.5 shrink-0">
+        {/* Always-Visible Live Counters Strip + Current Section Pill */}
+        <div className="px-3.5 sm:px-6 py-2 bg-[#1a1716] text-white border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            {/* Active Section Quick Switcher on Mobile/Tablet */}
             <button
-              onClick={() => setActiveTab('dashboard')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'dashboard'
-                  ? 'bg-[#C82626] text-white shadow-sm'
-                  : 'text-[#141211]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
+              type="button"
+              onClick={() => setIsMobileSidebarOpen(true)}
+              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#C82626]/20 border border-[#C82626]/40 text-white font-bold text-[11px] cursor-pointer"
             >
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'الداشبورد' : 'Dashboard'}</span>
+              <Menu className="w-3.5 h-3.5 text-[#C82626]" />
+              <span>{activeNavItem?.label}</span>
             </button>
 
             <button
-              onClick={() => setActiveTab('financials')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'financials'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-[#141211]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
+              type="button"
+              onClick={() => setActiveTab('list')}
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300 hover:bg-sky-500/25 transition-colors cursor-pointer"
+              title={
+                lang === 'ar'
+                  ? 'يحسب عدد مرات فتح العميل للمشاريع داخل بوابة العميل'
+                  : 'Counts every time a client opens a project in the Client Portal'
+              }
             >
-              <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-              <span>{lang === 'ar' ? 'الحسابات (P&L)' : 'Financials (P&L)'}</span>
+              <Eye className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span className="font-bold text-[11px] sm:text-xs">{lang === 'ar' ? 'المشاهدات:' : 'Views:'}</span>
+              <span className="font-mono font-black text-white text-xs sm:text-sm">{totalViews}</span>
             </button>
 
             <button
-              onClick={() => setActiveTab('invoices')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'invoices'
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'text-[#141211]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
+              type="button"
+              onClick={() => setActiveTab('list')}
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+              title={
+                lang === 'ar'
+                  ? 'يحسب عدد مرات ضغط العميل على زر فتح وتحميل ملفات العمل 4K'
+                  : 'Counts every click on the 4K Open & Download Master Files button'
+              }
             >
-              <Receipt className="w-3.5 h-3.5 text-amber-500" />
-              <span>{lang === 'ar' ? 'الفواتير وعروض الأسعار' : 'Invoices'}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('calendar')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'calendar'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-[#141211]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5 text-blue-500" />
-              <span>{lang === 'ar' ? 'جدول الحجوزات' : 'Studio Schedule'}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('reviews')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'reviews'
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'text-[#141211]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
-            >
-              <Star className="w-3.5 h-3.5 text-amber-500" />
-              <span>{lang === 'ar' ? 'اعتماد التقييمات' : 'Reviews CMS'}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('pricing_cms')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'pricing_cms'
-                  ? 'bg-rose-600 text-white shadow-sm'
-                  : 'text-[#141211]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
-            >
-              <Tag className="w-3.5 h-3.5 text-rose-500" />
-              <span>{lang === 'ar' ? 'الأسعار والعروض' : 'Pricing & Deals'}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('gear')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'gear'
-                  ? 'bg-purple-600 text-white shadow-sm'
-                  : 'text-[#141211]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
-            >
-              <Camera className="w-3.5 h-3.5 text-purple-500" />
-              <span>{lang === 'ar' ? 'عهدة المعدات' : 'Gear Inventory'}</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setActiveTab('list');
-                resetForm();
-              }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'list'
-                  ? 'bg-[#C82626] text-white shadow-sm'
-                  : 'text-[#141211]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
-            >
-              <FolderGit2 className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'المشاريع والتسليمات' : 'Deliverables'}</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-black/15 dark:bg-white/20 text-[10px]">
-                {deliverables.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => {
-                setActiveTab('add');
-                if (editingId) resetForm();
-              }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'add'
-                  ? 'bg-[#C82626] text-white shadow-sm'
-                  : 'text-[#141211]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>
-                {editingId
-                  ? lang === 'ar' ? 'تعديل المشروع' : 'Edit Project'
-                  : lang === 'ar' ? 'إضافة رابط جديد' : 'New Link'}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('clients')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'clients'
-                  ? 'bg-[#C82626] text-white shadow-sm'
-                  : 'text-[#141211]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'العملاء' : 'Clients'}</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-black/15 dark:bg-white/20 text-[10px]">
-                {clientEmailMap.size}
-              </span>
+              <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="font-bold text-[11px] sm:text-xs">{lang === 'ar' ? 'التحميلات:' : 'Downloads:'}</span>
+              <span className="font-mono font-black text-white text-xs sm:text-sm">{totalDownloads}</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setActiveTab('invoices')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-bold hover:opacity-90 shadow transition-all cursor-pointer shrink-0"
-            >
-              <Receipt className="w-3.5 h-3.5 text-[#C82626]" />
-              <span>{lang === 'ar' ? 'سجل الفواتير' : 'Invoices Hub'}</span>
-            </button>
-          </div>
-
-          <div className="hidden lg:flex items-center gap-3 text-xs text-[#141211]/60 dark:text-white/60">
-            <span className="flex items-center gap-1 font-mono">
-              <Eye className="w-3.5 h-3.5 text-sky-500" />
-              {totalViews} {lang === 'ar' ? 'مشاهدة' : 'views'}
-            </span>
-            <span className="flex items-center gap-1 font-mono">
-              <Download className="w-3.5 h-3.5 text-emerald-500" />
-              {totalDownloads} {lang === 'ar' ? 'تحميل' : 'downloads'}
-            </span>
-          </div>
+          <p className="text-[11px] text-white/60 hidden lg:block">
+            {lang === 'ar'
+              ? 'المشاهدة = فتح العميل للمشروع بالبوابة • التحميل = ضغط العميل على زر تنزيل ملفات 4K'
+              : 'View = Client opens project in portal • Download = Client clicks 4K Master Files link'}
+          </p>
         </div>
 
-        {/* Tab Content Body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
+        {/* Main Workspace: Collapsible Sidebar + Scrollable Content */}
+        <div className="flex-1 min-h-0 flex relative overflow-hidden">
+          {/* Mobile/Tablet Backdrop */}
+          {isMobileSidebarOpen && (
+            <div
+              className="lg:hidden absolute inset-0 z-20 bg-black/55 backdrop-blur-[2px]"
+              onClick={() => setIsMobileSidebarOpen(false)}
+            />
+          )}
+
+          {/* Responsive Collapsible Sidebar */}
+          <aside
+            className={`${
+              isMobileSidebarOpen ? 'flex absolute inset-y-0 start-0 z-30 shadow-2xl w-72' : 'hidden'
+            } ${
+              isDesktopSidebarOpen ? 'lg:flex lg:static lg:w-64 lg:shrink-0' : 'lg:hidden'
+            } flex-col bg-white dark:bg-[#1a1716] border-e border-black/10 dark:border-white/10 h-full overflow-y-auto transition-all duration-200`}
+          >
+            {/* Mobile Drawer Header */}
+            <div className="lg:hidden px-4 py-3 border-b border-black/8 dark:border-white/10 flex items-center justify-between">
+              <span className="text-xs font-extrabold text-[#141211] dark:text-white">
+                {lang === 'ar' ? 'أقسام لوحة التحكم' : 'Admin Sections'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsMobileSidebarOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                aria-label={lang === 'ar' ? 'إغلاق القائمة' : 'Close menu'}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 space-y-4 flex-1">
+              {navGroups.map((group) => (
+                <div key={group.groupTitle} className="space-y-1">
+                  <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#141211]/45 dark:text-white/45">
+                    {group.groupTitle}
+                  </p>
+                  <div className="space-y-1">
+                    {group.items.map((item) => {
+                      const isActive = activeTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleSelectNav(item)}
+                          className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-start ${
+                            isActive
+                              ? item.activeClass
+                              : 'text-[#141211]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/10'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            {item.icon}
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {typeof item.badge === 'number' && (
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-mono shrink-0 ${
+                                isActive
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-black/8 dark:bg-white/10 text-[#141211]/70 dark:text-white/70'
+                              }`}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </aside>
+
+          {/* Tab Content Body */}
+          <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 space-y-6">
           {formSuccess && (
             <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -677,6 +829,67 @@ export const AdminPortalModal: React.FC<AdminPortalModalProps> = ({
                 </div>
               </div>
 
+              {/* View & Download Counters Breakdown Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-5 rounded-2xl bg-sky-500/5 dark:bg-sky-950/20 border border-sky-500/25 shadow-sm space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-2 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                        <Eye className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-extrabold text-[#141211] dark:text-white">
+                          {lang === 'ar' ? 'عداد المشاهدات (Views)' : 'View Counter (Portal Opens)'}
+                        </h4>
+                        <span className="text-[10px] font-bold text-sky-600 dark:text-sky-400">
+                          {lang === 'ar' ? 'إجمالي جميع المشاريع' : 'Across all deliverables'}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-3xl font-black font-mono text-sky-600 dark:text-sky-400">
+                      {totalViews}
+                    </p>
+                  </div>
+                  <p className="text-xs text-[#141211]/75 dark:text-white/75 leading-relaxed bg-white/60 dark:bg-black/20 p-3 rounded-xl border border-sky-500/10">
+                    <span className="font-bold text-sky-700 dark:text-sky-300">
+                      {lang === 'ar' ? 'ما الذي يحسبه؟ ' : 'What it counts: '}
+                    </span>
+                    {lang === 'ar'
+                      ? 'يزيد (+1) تلقائياً في كل مرة يدخل فيها العميل المسجل إلى "بوابة العميل" ويفتح المشروع أو يبدّل بين المشاريع لمشاهدة التفاصيل ومشغل المعاينة.'
+                      : 'Increments (+1) automatically each time the verified client opens "Client Portal" and views or switches to a project.'}
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-emerald-500/5 dark:bg-emerald-950/20 border border-emerald-500/25 shadow-sm space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                        <Download className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-extrabold text-[#141211] dark:text-white">
+                          {lang === 'ar' ? 'عداد التحميلات (Downloads)' : 'Download Counter (4K Link Clicks)'}
+                        </h4>
+                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                          {lang === 'ar' ? 'إجمالي جميع المشاريع' : 'Across all deliverables'}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-3xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                      {totalDownloads}
+                    </p>
+                  </div>
+                  <p className="text-xs text-[#141211]/75 dark:text-white/75 leading-relaxed bg-white/60 dark:bg-black/20 p-3 rounded-xl border border-emerald-500/10">
+                    <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                      {lang === 'ar' ? 'ما الذي يحسبه؟ ' : 'What it counts: '}
+                    </span>
+                    {lang === 'ar'
+                      ? 'يزيد (+1) تلقائياً فقط عندما يضغط العميل على الزر الرئيسي "فتح وتحميل ملفات العمل (4K Drive / Frame.io)" داخل بوابتك.'
+                      : 'Increments (+1) automatically only when the client clicks the primary "Open & Download Master Files (4K)" button in their portal.'}
+                  </p>
+                </div>
+              </div>
+
               {/* Engagement & Quick Actions Row */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 {/* Engagement Card */}
@@ -755,9 +968,14 @@ export const AdminPortalModal: React.FC<AdminPortalModalProps> = ({
                             </p>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[10px] font-mono">
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 text-[10px] font-mono font-bold">
+                              <Eye className="w-3 h-3 text-sky-500" />
                               {d.viewCount || 0} {lang === 'ar' ? 'مشاهدة' : 'views'}
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-[10px] font-mono font-bold">
+                              <Download className="w-3 h-3 text-emerald-500" />
+                              {d.downloadCount || 0} {lang === 'ar' ? 'تحميل' : 'dl'}
                             </span>
                             <a
                               href={getWhatsAppDispatchUrl(d)}
@@ -822,6 +1040,33 @@ export const AdminPortalModal: React.FC<AdminPortalModalProps> = ({
                     <span>{lang === 'ar' ? 'إضافة رابط' : 'Add Link'}</span>
                   </button>
                 </div>
+              </div>
+
+              {/* Counter Calculation Legend */}
+              <div className="p-3.5 rounded-xl bg-black/3 dark:bg-white/5 border border-black/8 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#141211]/75 dark:text-white/75">
+                <div className="flex flex-wrap items-center gap-4">
+                  <span className="flex items-center gap-1.5">
+                    <Eye className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                    <span>
+                      <strong className="text-[#141211] dark:text-white">{lang === 'ar' ? 'المشاهدات:' : 'Views:'}</strong>{' '}
+                      {lang === 'ar'
+                        ? 'تُحسب عند فتح العميل للمشروع داخل بوابة العميل'
+                        : 'Counted when client opens project in portal'}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Download className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <span>
+                      <strong className="text-[#141211] dark:text-white">{lang === 'ar' ? 'التحميلات:' : 'Downloads:'}</strong>{' '}
+                      {lang === 'ar'
+                        ? 'تُحسب عند ضغط العميل على زر فتح/تحميل ملفات العمل 4K'
+                        : 'Counted when client clicks Open & Download 4K Files'}
+                    </span>
+                  </span>
+                </div>
+                <span className="font-mono text-[10px] text-[#141211]/50 dark:text-white/50">
+                  {lang === 'ar' ? 'تحديث فوري من Firestore' : 'Live Firestore sync'}
+                </span>
               </div>
 
               {loadingList ? (
@@ -983,19 +1228,33 @@ export const AdminPortalModal: React.FC<AdminPortalModalProps> = ({
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-3 text-[11px] text-[#141211]/60 dark:text-white/60 shrink-0 font-mono">
-                            <span className="flex items-center gap-1">
-                              <Eye className="w-3 h-3 text-sky-500" />
-                              {item.viewCount || 0} {lang === 'ar' ? 'مشاهدة' : 'views'}
+                          <div className="flex items-center flex-wrap gap-2 text-[11px] shrink-0 font-mono">
+                            <span
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 font-bold"
+                              title={lang === 'ar' ? 'عدد مرات فتح العميل للمشروع في بوابتك' : 'Client portal views'}
+                            >
+                              <Eye className="w-3.5 h-3.5 text-sky-500" />
+                              <span>{item.viewCount || 0}</span>
+                              <span className="font-sans text-[10px]">{lang === 'ar' ? 'مشاهدة' : 'views'}</span>
                             </span>
-                            <span className="flex items-center gap-1">
-                              <Download className="w-3 h-3 text-emerald-500" />
-                              {item.downloadCount || 0} {lang === 'ar' ? 'تحميل' : 'downloads'}
+                            <span
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-bold"
+                              title={lang === 'ar' ? 'عدد مرات ضغط العميل على زر تحميل 4K' : '4K download link clicks'}
+                            >
+                              <Download className="w-3.5 h-3.5 text-emerald-500" />
+                              <span>{item.downloadCount || 0}</span>
+                              <span className="font-sans text-[10px]">{lang === 'ar' ? 'تحميل' : 'downloads'}</span>
                             </span>
                             {item.lastViewedAt && (
-                              <span className="hidden md:inline">
-                                {lang === 'ar' ? 'آخر دخول: ' : 'Last: '}
-                                {new Date(item.lastViewedAt).toLocaleDateString()}
+                              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-black/5 dark:bg-white/10 text-[#141211]/70 dark:text-white/70 text-[10px]">
+                                <Clock className="w-3 h-3" />
+                                {lang === 'ar' ? 'آخر نشاط: ' : 'Last: '}
+                                {new Date(item.lastViewedAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
                               </span>
                             )}
                           </div>
@@ -1294,6 +1553,19 @@ export const AdminPortalModal: React.FC<AdminPortalModalProps> = ({
                       </span>
                     </div>
 
+                    <div className="flex items-center gap-2 text-[11px] font-mono">
+                      <span className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/15 font-bold">
+                        <Eye className="w-3.5 h-3.5 text-sky-500" />
+                        <span>{data.totalViews}</span>
+                        <span className="font-sans text-[10px]">{lang === 'ar' ? 'مشاهدة' : 'views'}</span>
+                      </span>
+                      <span className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/15 font-bold">
+                        <Download className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>{data.totalDownloads}</span>
+                        <span className="font-sans text-[10px]">{lang === 'ar' ? 'تحميل' : 'dl'}</span>
+                      </span>
+                    </div>
+
                     <div className="flex items-center gap-2 pt-1">
                       <button
                         onClick={() => {
@@ -1343,11 +1615,12 @@ export const AdminPortalModal: React.FC<AdminPortalModalProps> = ({
 
           {/* TAB 9: GEAR & EQUIPMENT INVENTORY */}
           {activeTab === 'gear' && <AdminGearTab lang={lang} />}
+          </div>
         </div>
 
         {/* Client Revisions Side Drawer */}
         {selectedDeliverableForRevisions && (
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-30 flex items-center justify-end animate-fade-in">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-40 flex items-center justify-end animate-fade-in">
             <div className="w-full max-w-lg h-full bg-white dark:bg-[#1a1716] p-6 flex flex-col justify-between shadow-2xl border-s border-black/10 dark:border-white/10">
               <div className="space-y-4 flex-1 overflow-y-auto">
                 <div className="flex items-center justify-between pb-3 border-b border-black/10 dark:border-white/10">

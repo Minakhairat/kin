@@ -42,10 +42,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   const buttonStyles =
     variant === 'hero'
-      ? 'inline-flex items-center gap-2 px-5 py-3.5 text-sm font-bold text-[#141211] dark:text-white bg-white dark:bg-[#1C1A18] border border-black/12 dark:border-white/15 hover:border-[#C82626] dark:hover:border-[#C82626] hover:text-[#C82626] transition-all rounded-xl shadow-2xs cursor-pointer'
+      ? 'inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold text-[#141211] dark:text-white bg-white dark:bg-[#1C1A18] border border-black/12 dark:border-white/15 hover:border-[#C82626] dark:hover:border-[#C82626] hover:text-[#C82626] transition-all rounded-xl shadow-2xs cursor-pointer whitespace-nowrap'
       : variant === 'footer'
-      ? 'inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-[#C82626] hover:bg-[#a51e1e] rounded-lg transition-colors shadow-sm cursor-pointer'
-      : 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg bg-[#141211] dark:bg-white text-white dark:text-[#141211] hover:bg-[#C82626] dark:hover:bg-[#C82626] dark:hover:text-white transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer';
+      ? 'inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold text-white bg-[#C82626] hover:bg-[#a51e1e] rounded-lg transition-colors shadow-sm cursor-pointer whitespace-nowrap'
+      : 'inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-bold rounded-lg bg-[#141211] dark:bg-white text-white dark:text-[#141211] hover:bg-[#C82626] dark:hover:bg-[#C82626] dark:hover:text-white transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer';
 
   const currentUrl = typeof window !== 'undefined' ? window.location.href : '/';
 
