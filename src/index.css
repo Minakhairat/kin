@@ -10,6 +10,7 @@
 
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 96px;
   }
 
   body {
@@ -66,4 +67,92 @@
 /* Video styling improvements */
 video::-webkit-media-controls-panel {
   background-image: linear-gradient(transparent, rgba(0,0,0,0.7));
+}
+
+/* Print Styles — isolate printable invoice/receipt modals on clean single A4 page */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #141211 !important;
+    color-scheme: light;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body:has(.kin-print-modal) #root,
+  body.kin-printing-modal #root,
+  body:has(.kin-print-modal) > *:not(.kin-print-modal),
+  body.kin-printing-modal > *:not(.kin-print-modal) {
+    display: none !important;
+  }
+
+  .kin-print-modal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+  }
+
+  .kin-print-card {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 8px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #141211 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .kin-print-card * {
+    color-adjust: exact;
+  }
+
+  .dark .kin-print-card {
+    background: #ffffff !important;
+    color: #141211 !important;
+  }
+
+  .dark .kin-print-card .dark\:text-white,
+  .dark .kin-print-card .dark\:text-neutral-200,
+  .dark .kin-print-card .dark\:text-neutral-300 {
+    color: #141211 !important;
+  }
+
+  .dark .kin-print-card .dark\:bg-neutral-900\/50,
+  .dark .kin-print-card .dark\:bg-neutral-900,
+  .dark .kin-print-card .dark\:bg-neutral-800,
+  .dark .kin-print-card .dark\:bg-neutral-800\/70,
+  .dark .kin-print-card .dark\:bg-white\/5 {
+    background-color: #f8f8f8 !important;
+  }
+
+  .dark .kin-print-card .dark\:border-neutral-800,
+  .dark .kin-print-card .dark\:border-white\/10,
+  .dark .kin-print-card .dark\:border-white\/5 {
+    border-color: #e5e5e5 !important;
+  }
 }

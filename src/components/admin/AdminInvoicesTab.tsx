@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FileText,
   Plus,
@@ -133,6 +134,7 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
   const [previewInvoice, setPreviewInvoice] = useState<InvoiceItem | null>(null);
 
   const [notification, setNotification] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const hasSeededRef = useRef(false);
 
@@ -141,10 +143,27 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
       (items) => {
         if (items && items.length > 0) {
           setInvoices(items);
+          try {
+            localStorage.setItem('kin_invoices_seeded_v1', 'true');
+          } catch {
+            // safe fallback
+          }
         } else {
-          setInvoices(INITIAL_SEED_INVOICES);
-          if (!hasSeededRef.current) {
+          let alreadySeeded = false;
+          try {
+            alreadySeeded = !!localStorage.getItem('kin_invoices_seeded_v1');
+          } catch {
+            alreadySeeded = false;
+          }
+
+          if (!hasSeededRef.current && !alreadySeeded) {
             hasSeededRef.current = true;
+            setInvoices(INITIAL_SEED_INVOICES);
+            try {
+              localStorage.setItem('kin_invoices_seeded_v1', 'true');
+            } catch {
+              // safe fallback
+            }
             (async () => {
               try {
                 for (const inv of INITIAL_SEED_INVOICES) {
@@ -154,21 +173,41 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
                 console.warn('Invoices initial seed notice:', err);
               }
             })();
+          } else {
+            setInvoices([]);
           }
         }
         setLoading(false);
       },
       (err) => {
         console.warn('Invoices listener notice:', err);
+        setActionError(isAr ? 'تعذر تحميل الفواتير من قاعدة البيانات. تأكد من صلاحيات الحساب.' : 'Failed to load invoices from database.');
         setLoading(false);
       }
     );
     return () => unsub();
-  }, []);
+  }, [isAr]);
 
   const showNotification = (msg: string) => {
+    setActionError(null);
     setNotification(msg);
     setTimeout(() => setNotification(null), 3500);
+  };
+
+  const showError = (msg: string) => {
+    setActionError(msg);
+    setTimeout(() => setActionError(null), 5000);
+  };
+
+  const handlePrintPreview = () => {
+    document.body.classList.add('kin-printing-modal');
+    const cleanup = () => {
+      document.body.classList.remove('kin-printing-modal');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1500);
   };
 
   // Calculated values in editor
@@ -224,18 +263,23 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
 
     setIsSaving(true);
     try {
-      const discAmt = Math.round((subtotal * discountPercent) / 100);
-      const net = Math.max(0, subtotal - discAmt);
-      const txAmt = Math.round((net * taxPercent) / 100);
+      const safeSubtotal = Number(subtotal) || 0;
+      const safeDiscount = Number(discountPercent) || 0;
+      const safeTax = Number(taxPercent) || 0;
+      const safePaid = Number(paidAmount) || 0;
+
+      const discAmt = Math.round((safeSubtotal * safeDiscount) / 100);
+      const net = Math.max(0, safeSubtotal - discAmt);
+      const txAmt = Math.round((net * safeTax) / 100);
       const tot = net + txAmt;
-      const bal = Math.max(0, tot - paidAmount);
+      const bal = Math.max(0, tot - safePaid);
 
       let computedStatus: 'paid' | 'partial' | 'unpaid' = paymentStatus;
-      if (paidAmount >= tot && tot > 0) {
+      if (safePaid >= tot && tot > 0) {
         computedStatus = 'paid';
-      } else if (paidAmount > 0 && paidAmount < tot) {
+      } else if (safePaid > 0 && safePaid < tot) {
         computedStatus = 'partial';
-      } else if (paidAmount === 0) {
+      } else if (safePaid === 0) {
         computedStatus = 'unpaid';
       }
 
@@ -248,13 +292,13 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
         clientEmail: clientEmail.trim() || undefined,
         clientPhone: clientPhone.trim() || undefined,
         serviceTitle: serviceTitle.trim(),
-        subtotal: Number(subtotal),
-        discountPercent: Number(discountPercent),
+        subtotal: safeSubtotal,
+        discountPercent: safeDiscount,
         discountAmount: discAmt,
-        taxPercent: Number(taxPercent),
+        taxPercent: safeTax,
         taxAmount: txAmt,
         total: tot,
-        paidAmount: Number(paidAmount),
+        paidAmount: safePaid,
         balanceDue: bal,
         paymentStatus: computedStatus,
         paymentMethod,
@@ -268,7 +312,7 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
       showNotification(isAr ? 'تم حفظ الفاتورة بنجاح في قاعدة البيانات!' : 'Invoice saved successfully!');
     } catch (err: unknown) {
       console.error(err);
-      showNotification(isAr ? 'حدث خطأ أثناء حفظ الفاتورة' : 'Failed to save invoice');
+      showError(isAr ? 'حدث خطأ أثناء حفظ الفاتورة في قاعدة البيانات' : 'Failed to save invoice');
     } finally {
       setIsSaving(false);
     }
@@ -279,9 +323,10 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
     try {
       await deleteInvoice(id);
       setInvoices((prev) => prev.filter((i) => i.id !== id));
-      showNotification(isAr ? 'تم حذف الفاتورة' : 'Invoice deleted');
+      showNotification(isAr ? `تم حذف الفاتورة #${invNum}` : `Invoice #${invNum} deleted`);
     } catch (err: unknown) {
       console.error(err);
+      showError(isAr ? 'حدث خطأ أثناء حذف الفاتورة' : 'Failed to delete invoice');
     }
   };
 
@@ -344,6 +389,13 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
         <div className="p-3.5 rounded-xl bg-green-500/10 border border-green-500/20 text-green-600 text-xs font-bold flex items-center gap-2 animate-fade-in">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{notification}</span>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 text-xs font-bold flex items-center gap-2 animate-fade-in">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{actionError}</span>
         </div>
       )}
 
@@ -776,9 +828,9 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
       )}
 
       {/* PRINT / PREVIEW MODAL */}
-      {previewInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto animate-fade-in">
-          <div className="relative w-full max-w-2xl bg-white dark:bg-[#181615] border border-neutral-200 dark:border-neutral-800 rounded-3xl shadow-2xl p-6 sm:p-8 my-8 text-neutral-900 dark:text-white print:p-0 print:border-none print:shadow-none">
+      {previewInvoice && createPortal(
+        <div className="kin-print-modal fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto animate-fade-in">
+          <div className="kin-print-card relative w-full max-w-2xl bg-white dark:bg-[#181615] border border-neutral-200 dark:border-neutral-800 rounded-3xl shadow-2xl p-6 sm:p-8 my-8 text-neutral-900 dark:text-white print:p-0 print:my-0 print:border-none print:shadow-none">
             
             {/* Top Bar */}
             <div className="flex items-center justify-between pb-4 mb-6 border-b border-neutral-200 dark:border-neutral-800 print:hidden">
@@ -791,7 +843,8 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
 
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => window.print()}
+                  type="button"
+                  onClick={handlePrintPreview}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-bold transition-opacity cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
@@ -799,6 +852,7 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleShareWhatsApp(previewInvoice)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
                 >
@@ -807,6 +861,7 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => setPreviewInvoice(null)}
                   className="p-1 rounded-full text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                 >
@@ -816,7 +871,7 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
             </div>
 
             {/* Printable Sheet */}
-            <div className="space-y-6">
+            <div className="space-y-6 print:space-y-4">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <div className="text-2xl font-black tracking-tight text-[#C82626] font-brand">
@@ -911,6 +966,13 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
                   </div>
                 ) : null}
 
+                {previewInvoice.taxPercent ? (
+                  <div className="flex justify-between text-neutral-600 dark:text-neutral-300">
+                    <span className="font-sans">{isAr ? `الضريبة (${previewInvoice.taxPercent}%):` : `Tax (${previewInvoice.taxPercent}%):`}</span>
+                    <span>+{(previewInvoice.taxAmount || 0).toLocaleString()} ج.م</span>
+                  </div>
+                ) : null}
+
                 <div className="flex justify-between text-sm font-bold border-t border-neutral-200 dark:border-neutral-800 pt-2 text-[#C82626]">
                   <span className="font-sans">{isAr ? 'صافي الإجمالي المستحق:' : 'Total Due:'}</span>
                   <span>{previewInvoice.total.toLocaleString()} ج.م</span>
@@ -935,7 +997,8 @@ export const AdminInvoicesTab: React.FC<AdminInvoicesTabProps> = ({ lang }) => {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
     </div>

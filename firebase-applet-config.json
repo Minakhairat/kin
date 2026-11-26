@@ -1,12 +1,12 @@
 {
-  "projectId": "notional-sentinel-r83d0",
-  "appId": "1:194944274978:web:1bcb3ddeff8b90b475f07b",
-  "apiKey": "AIzaSyDhLpfMgoS8dOMOmUjszdaAotHZF6MXoyo",
-  "authDomain": "notional-sentinel-r83d0.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-kin-72eb1f1d-69b2-4a89-9144-6545b9cc65e0",
-  "storageBucket": "notional-sentinel-r83d0.firebasestorage.app",
-  "messagingSenderId": "194944274978",
+  "projectId": "gen-lang-client-0761904551",
+  "appId": "1:764794012228:web:9f71e3345f8189607d7211",
+  "apiKey": "AIzaSyBGqUUGsyIrNMVmCYMTR4uoxLQkzwLfHqU",
+  "authDomain": "gen-lang-client-0761904551.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-kin-8841645f-e4eb-4f69-ab0a-3ddaabbb9c06",
+  "storageBucket": "gen-lang-client-0761904551.firebasestorage.app",
+  "messagingSenderId": "764794012228",
   "measurementId": "",
-  "oAuthClientId": "194944274978-8ven8sfssu97lmi9u6ulif93lgum1b0t.apps.googleusercontent.com",
+  "oAuthClientId": "764794012228-qmmve4isi5luqq5di63h4l3r61gf9m4f.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }

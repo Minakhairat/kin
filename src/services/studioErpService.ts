@@ -178,13 +178,8 @@ export function subscribeExpenses(
       (snapshot) => {
         const list: ExpenseItem[] = [];
         snapshot.forEach((d) => list.push(d.data() as ExpenseItem));
-        if (list.length > 0) {
-          saveLocalExpenses(list);
-          onData(list);
-        } else {
-          // If empty in remote, maintain local state
-          onData(getLocalExpenses());
-        }
+        saveLocalExpenses(list);
+        onData(list);
       },
       (error) => {
         console.warn('Firestore expenses listener notice (using local storage fallback):', error);
@@ -211,16 +206,13 @@ export async function createExpense(
     createdAt: new Date().toISOString(),
   });
 
-  // Always update local cache immediately
-  const current = getLocalExpenses().filter((e) => e.id !== id);
-  saveLocalExpenses([payload, ...current]);
-
   try {
     await setDoc(doc(db, EXPENSES_COLLECTION, id), payload);
+    const current = getLocalExpenses().filter((e) => e.id !== id);
+    saveLocalExpenses([payload, ...current]);
     return id;
   } catch (error) {
-    console.warn('createExpense saved to local cache due to firestore error:', error);
-    return id;
+    handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
 
@@ -231,31 +223,27 @@ export async function updateExpense(
   const path = `${EXPENSES_COLLECTION}/${id}`;
   const cleaned = cleanForFirestore(updates);
 
-  // Update local cache
-  const current = getLocalExpenses();
-  const idx = current.findIndex((e) => e.id === id);
-  if (idx >= 0) {
-    current[idx] = { ...current[idx], ...cleaned };
-    saveLocalExpenses(current);
-  }
-
   try {
     await updateDoc(doc(db, EXPENSES_COLLECTION, id), cleaned);
+    const current = getLocalExpenses();
+    const idx = current.findIndex((e) => e.id === id);
+    if (idx >= 0) {
+      current[idx] = { ...current[idx], ...cleaned };
+      saveLocalExpenses(current);
+    }
   } catch (error) {
-    console.warn('updateExpense saved to local cache due to firestore error:', error);
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
 export async function deleteExpense(id: string): Promise<void> {
   const path = `${EXPENSES_COLLECTION}/${id}`;
-  // Remove from local cache
-  const current = getLocalExpenses().filter((e) => e.id !== id);
-  saveLocalExpenses(current);
-
   try {
     await deleteDoc(doc(db, EXPENSES_COLLECTION, id));
+    const current = getLocalExpenses().filter((e) => e.id !== id);
+    saveLocalExpenses(current);
   } catch (error) {
-    console.warn('deleteExpense removed from local cache, firestore notice:', error);
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -276,12 +264,8 @@ export function subscribeTransactions(
       (snapshot) => {
         const list: FinancialTransactionItem[] = [];
         snapshot.forEach((d) => list.push(d.data() as FinancialTransactionItem));
-        if (list.length > 0) {
-          saveLocalTransactions(list);
-          onData(list);
-        } else {
-          onData(getLocalTransactions());
-        }
+        saveLocalTransactions(list);
+        onData(list);
       },
       (error) => {
         console.warn('Firestore transactions listener notice (using local storage fallback):', error);
@@ -310,16 +294,13 @@ export async function createTransaction(
     createdAt: new Date().toISOString(),
   });
 
-  // Always update local cache immediately
-  const current = getLocalTransactions().filter((t) => t.id !== id);
-  saveLocalTransactions([payload, ...current]);
-
   try {
     await setDoc(doc(db, TRANSACTIONS_COLLECTION, id), payload);
+    const current = getLocalTransactions().filter((t) => t.id !== id);
+    saveLocalTransactions([payload, ...current]);
     return id;
   } catch (error) {
-    console.warn('createTransaction saved to local cache due to firestore error:', error);
-    return id;
+    handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
 
@@ -340,31 +321,27 @@ export async function updateTransaction(
   }
   const cleaned = cleanForFirestore(finalUpdates);
 
-  // Update local cache
-  const current = getLocalTransactions();
-  const idx = current.findIndex((t) => t.id === id);
-  if (idx >= 0) {
-    current[idx] = { ...current[idx], ...cleaned };
-    saveLocalTransactions(current);
-  }
-
   try {
     await updateDoc(doc(db, TRANSACTIONS_COLLECTION, id), cleaned);
+    const current = getLocalTransactions();
+    const idx = current.findIndex((t) => t.id === id);
+    if (idx >= 0) {
+      current[idx] = { ...current[idx], ...cleaned };
+      saveLocalTransactions(current);
+    }
   } catch (error) {
-    console.warn('updateTransaction saved to local cache due to firestore error:', error);
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
 export async function deleteTransaction(id: string): Promise<void> {
   const path = `${TRANSACTIONS_COLLECTION}/${id}`;
-  // Remove from local cache
-  const current = getLocalTransactions().filter((t) => t.id !== id);
-  saveLocalTransactions(current);
-
   try {
     await deleteDoc(doc(db, TRANSACTIONS_COLLECTION, id));
+    const current = getLocalTransactions().filter((t) => t.id !== id);
+    saveLocalTransactions(current);
   } catch (error) {
-    console.warn('deleteTransaction removed from local cache, firestore notice:', error);
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -386,12 +363,8 @@ export function subscribeGear(
       (snapshot) => {
         const list: StudioGearItem[] = [];
         snapshot.forEach((d) => list.push(d.data() as StudioGearItem));
-        if (list.length > 0) {
-          saveLocalGear(list);
-          onData(list);
-        } else {
-          onData(getLocalGear());
-        }
+        saveLocalGear(list);
+        onData(list);
       },
       (error) => {
         console.warn('Gear inventory subscription notice (using local storage):', error);
@@ -418,16 +391,13 @@ export async function createGear(
     updatedAt: new Date().toISOString(),
   });
 
-  // Always update local cache
-  const current = getLocalGear().filter((g) => g.id !== id);
-  saveLocalGear([payload, ...current]);
-
   try {
     await setDoc(doc(db, GEAR_COLLECTION, id), payload, { merge: true });
+    const current = getLocalGear().filter((g) => g.id !== id);
+    saveLocalGear([payload, ...current]);
     return id;
   } catch (error) {
-    console.warn('createGear saved to local cache due to firestore error:', error);
-    return id;
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 
@@ -438,26 +408,22 @@ export async function updateGear(id: string, updates: Partial<StudioGearItem>): 
     updatedAt: new Date().toISOString(),
   });
 
-  // Always update local cache immediately so UI is optimistic and robust
-  updateLocalGearItem(id, cleaned);
-
   try {
-    // Using setDoc with merge: true handles both existing and preset unseeded items
-    await setDoc(doc(db, GEAR_COLLECTION, id), cleaned, { merge: true });
+    await updateDoc(doc(db, GEAR_COLLECTION, id), cleaned);
+    updateLocalGearItem(id, cleaned);
   } catch (error) {
-    console.warn('updateGear saved to local cache due to firestore error:', error);
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
 export async function deleteGear(id: string): Promise<void> {
   const path = `${GEAR_COLLECTION}/${id}`;
-  const current = getLocalGear().filter((g) => g.id !== id);
-  saveLocalGear(current);
-
   try {
     await deleteDoc(doc(db, GEAR_COLLECTION, id));
+    const current = getLocalGear().filter((g) => g.id !== id);
+    saveLocalGear(current);
   } catch (error) {
-    console.warn('deleteGear removed from local cache, firestore notice:', error);
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

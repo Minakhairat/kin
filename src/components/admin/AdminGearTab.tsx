@@ -105,10 +105,11 @@ export const AdminGearTab: React.FC<AdminGearTabProps> = ({ lang }) => {
         if (items && items.length > 0) {
           setGearList(items);
         } else {
-          // If database is empty, seed initial presets safely once
-          setGearList(INITIAL_GEAR_PRESETS);
-          if (!hasAttemptedSeed.current) {
+          const alreadySeeded = localStorage.getItem('kin_gear_seeded_v1') === '1';
+          if (!hasAttemptedSeed.current && !alreadySeeded) {
             hasAttemptedSeed.current = true;
+            localStorage.setItem('kin_gear_seeded_v1', '1');
+            setGearList(INITIAL_GEAR_PRESETS);
             (async () => {
               try {
                 for (const g of INITIAL_GEAR_PRESETS) {
@@ -126,6 +127,8 @@ export const AdminGearTab: React.FC<AdminGearTabProps> = ({ lang }) => {
                 console.warn('Initial gear presets seed notice:', seedErr);
               }
             })();
+          } else {
+            setGearList([]);
           }
         }
         setLoading(false);
@@ -166,17 +169,26 @@ export const AdminGearTab: React.FC<AdminGearTabProps> = ({ lang }) => {
   };
 
   const handleStatusChange = async (id: string, newStatus: GearStatus) => {
+    const targetItem = gearList.find((item) => item.id === id);
     try {
       setErrorMessage(null);
-      // Optimistic UI update
       setGearList((prev) =>
         prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
       );
-      await updateGear(id, { status: newStatus });
+      try {
+        await updateGear(id, { status: newStatus });
+      } catch {
+        if (targetItem) {
+          await createGear({ ...targetItem, status: newStatus });
+        } else {
+          throw new Error('Failed to update gear status');
+        }
+      }
       setActionSuccess(isAr ? 'تم تحديث حالة المعدة' : 'Status updated');
       setTimeout(() => setActionSuccess(null), 2500);
     } catch (err: unknown) {
-      console.warn('Failed to update status on remote, preserved locally:', err);
+      console.error('Failed to update status:', err);
+      setErrorMessage(isAr ? 'تعذر تحديث حالة الجهاز في قاعدة البيانات.' : 'Failed to update equipment status.');
     }
   };
 

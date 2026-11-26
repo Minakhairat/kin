@@ -12,7 +12,7 @@ const equipIcons = [Camera, Mic, Sliders, Monitor];
 
 export const StudioAbout: React.FC<StudioAboutProps> = ({ lang, onOpenBooking }) => {
   return (
-    <section id="studio" className="py-20 lg:py-28 bg-white dark:bg-[#141211] border-b border-black/8 dark:border-white/10 scroll-mt-20 transition-colors duration-300">
+    <section id="studio" className="py-20 lg:py-28 bg-white dark:bg-[#141211] border-b border-black/8 dark:border-white/10 scroll-mt-24 transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Split: Narrative on Left, Studio Setup on Right */}

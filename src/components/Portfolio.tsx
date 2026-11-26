@@ -20,7 +20,7 @@ interface PortfolioProps {
 
 export const Portfolio: React.FC<PortfolioProps> = ({ lang }) => {
   return (
-    <section id="portfolio" className="py-20 lg:py-28 bg-[#FAFAFA] dark:bg-[#141211] border-b border-black/8 dark:border-white/10 scroll-mt-20 transition-colors duration-300">
+    <section id="portfolio" className="py-20 lg:py-28 bg-[#FAFAFA] dark:bg-[#141211] border-b border-black/8 dark:border-white/10 scroll-mt-24 transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}

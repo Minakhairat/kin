@@ -28,9 +28,11 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() && (
         (
-          request.auth.token.email != null && (
+          request.auth.token.email != null &&
+          request.auth.token.email_verified == true && (
             request.auth.token.email.lower() == 'minakhairat96@gmail.com' ||
             request.auth.token.email.lower() == 'minakhairat1@gmail.com' ||
+            request.auth.token.email.lower() == 'minakhairat2@gmail.com' ||
             request.auth.token.email.lower() == 'kero@kin-media-production.com' ||
             request.auth.token.email.lower() == 'keromaged582@gmail.com' ||
             request.auth.token.email.lower() == 'kenmediaproduction1@gmail.com'
@@ -43,6 +45,7 @@ service cloud.firestore {
     function isClientOfDeliverable(delivData) {
       return isSignedIn() &&
              request.auth.token.email != null &&
+             request.auth.token.email_verified == true &&
              delivData.clientEmail is string &&
              delivData.clientEmail.lower() == request.auth.token.email.lower();
     }
@@ -113,14 +116,16 @@ service cloud.firestore {
              data.priceEGP is number && data.priceEGP >= 0 &&
              data.isActive is bool &&
              (!('originalPriceEGP' in data) || (data.originalPriceEGP is number && data.originalPriceEGP >= 0)) &&
-             (!('periodAr' in data) || (data.periodAr is string && data.periodAr.size() <= 64)) &&
-             (!('periodEn' in data) || (data.periodEn is string && data.periodEn.size() <= 64)) &&
-             (!('highlightAr' in data) || (data.highlightAr is string && data.highlightAr.size() <= 150)) &&
-             (!('highlightEn' in data) || (data.highlightEn is string && data.highlightEn.size() <= 150)) &&
+             (!('periodAr' in data) || (data.periodAr is string && data.periodAr.size() <= 120)) &&
+             (!('periodEn' in data) || (data.periodEn is string && data.periodEn.size() <= 120)) &&
+             (!('highlightAr' in data) || (data.highlightAr is string && data.highlightAr.size() <= 200)) &&
+             (!('highlightEn' in data) || (data.highlightEn is string && data.highlightEn.size() <= 200)) &&
              (!('descriptionAr' in data) || (data.descriptionAr is string && data.descriptionAr.size() <= 500)) &&
              (!('descriptionEn' in data) || (data.descriptionEn is string && data.descriptionEn.size() <= 500)) &&
-             (!('deliverablesAr' in data) || (data.deliverablesAr is string && data.deliverablesAr.size() <= 300)) &&
-             (!('deliverablesEn' in data) || (data.deliverablesEn is string && data.deliverablesEn.size() <= 300)) &&
+             (!('deliverablesAr' in data) || (data.deliverablesAr is string && data.deliverablesAr.size() <= 500)) &&
+             (!('deliverablesEn' in data) || (data.deliverablesEn is string && data.deliverablesEn.size() <= 500)) &&
+             (!('featuresAr' in data) || (data.featuresAr is list && data.featuresAr.size() <= 30 && (data.featuresAr.size() == 0 || data.featuresAr[0] is string))) &&
+             (!('featuresEn' in data) || (data.featuresEn is list && data.featuresEn.size() <= 30 && (data.featuresEn.size() == 0 || data.featuresEn[0] is string))) &&
              (!('isPopular' in data) || (data.isPopular is bool)) &&
              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
     }
@@ -217,15 +222,19 @@ service cloud.firestore {
              data.issueDate is string && data.issueDate.size() <= 32 &&
              data.clientName is string && data.clientName.size() > 0 && data.clientName.size() <= 128 &&
              data.total is number &&
+             (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 32)) &&
              (!('clientPhone' in data) || (data.clientPhone is string && data.clientPhone.size() <= 32)) &&
              (!('clientEmail' in data) || (data.clientEmail is string && data.clientEmail.size() <= 256)) &&
-             (!('serviceTitle' in data) || (data.serviceTitle is string && data.serviceTitle.size() <= 200)) &&
+             (!('serviceTitle' in data) || (data.serviceTitle is string && data.serviceTitle.size() <= 300)) &&
              (!('category' in data) || (data.category is string && data.category.size() <= 64)) &&
              (!('subtotal' in data) || (data.subtotal is number)) &&
              (!('discountPercent' in data) || (data.discountPercent is number)) &&
              (!('discountAmount' in data) || (data.discountAmount is number)) &&
+             (!('taxPercent' in data) || (data.taxPercent is number)) &&
+             (!('taxAmount' in data) || (data.taxAmount is number)) &&
              (!('paidAmount' in data) || (data.paidAmount is number)) &&
              (!('balanceDue' in data) || (data.balanceDue is number)) &&
+             (!('paymentStatus' in data) || (data.paymentStatus in ['paid', 'partial', 'unpaid'])) &&
              (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 64)) &&
              (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
              (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
@@ -364,8 +373,8 @@ service cloud.firestore {
 
     // 7. Studio Bookings
     match /studio_bookings/{bookingId} {
-      allow get: if isValidId(bookingId) && (isAdmin() || (isSignedIn() && resource.data.clientEmail == request.auth.token.email));
-      allow list: if isAdmin() || (isSignedIn() && resource.data.clientEmail == request.auth.token.email);
+      allow get: if isValidId(bookingId) && (isAdmin() || (isSignedIn() && request.auth.token.email_verified == true && resource.data.clientEmail == request.auth.token.email));
+      allow list: if isAdmin() || (isSignedIn() && request.auth.token.email_verified == true && resource.data.clientEmail == request.auth.token.email);
       allow create: if isValidId(bookingId) && isValidBooking(incoming());
       allow update: if isValidId(bookingId) && isAdmin() && isValidBooking(incoming());
       allow delete: if isValidId(bookingId) && isAdmin();
@@ -382,8 +391,8 @@ service cloud.firestore {
 
     // 9. Studio Invoices Registry
     match /invoices/{invoiceId} {
-      allow get: if isValidId(invoiceId) && (isAdmin() || (isSignedIn() && resource.data.clientEmail == request.auth.token.email));
-      allow list: if isAdmin() || (isSignedIn() && resource.data.clientEmail == request.auth.token.email);
+      allow get: if isValidId(invoiceId) && (isAdmin() || (isSignedIn() && request.auth.token.email_verified == true && resource.data.clientEmail == request.auth.token.email));
+      allow list: if isAdmin() || (isSignedIn() && request.auth.token.email_verified == true && resource.data.clientEmail == request.auth.token.email);
       allow create: if isValidId(invoiceId) && isAdmin() && isValidInvoice(incoming());
       allow update: if isValidId(invoiceId) && isAdmin() && isValidInvoice(incoming());
       allow delete: if isValidId(invoiceId) && isAdmin();

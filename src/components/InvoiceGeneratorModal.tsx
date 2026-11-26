@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { X, Printer, Share2, FileText, Check, DollarSign, Calendar, Phone, Mail, User } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { X, Printer, Share2, FileText } from 'lucide-react';
 import { Language, InvoiceItem } from '../types';
 import { COMPANY_INFO } from '../data/content';
 
@@ -32,20 +33,45 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState(initialData?.paymentMethod || 'InstaPay');
   const [notes, setNotes] = useState(initialData?.notes || 'شاملة 3 كاميرات 4K، مهندس صوت، وإضاءات سينمائية في استوديو الكوربة.');
 
+  useEffect(() => {
+    if (!isOpen || !initialData) return;
+    if (initialData.invoiceNumber) setInvoiceNumber(initialData.invoiceNumber);
+    if (initialData.issueDate) setIssueDate(initialData.issueDate);
+    if (initialData.clientName !== undefined) setClientName(initialData.clientName);
+    if (initialData.clientPhone !== undefined) setClientPhone(initialData.clientPhone);
+    if (initialData.clientEmail !== undefined) setClientEmail(initialData.clientEmail);
+    if (initialData.serviceTitle) setServiceTitle(initialData.serviceTitle);
+    if (typeof initialData.subtotal === 'number') setSubtotal(initialData.subtotal);
+    if (typeof initialData.discountPercent === 'number') setDiscountPercent(initialData.discountPercent);
+    if (typeof initialData.paidAmount === 'number') setPaidAmount(initialData.paidAmount);
+    if (initialData.paymentMethod) setPaymentMethod(initialData.paymentMethod);
+    if (initialData.notes !== undefined) setNotes(initialData.notes);
+  }, [isOpen, initialData]);
+
   if (!isOpen) return null;
 
-  const discountAmount = (subtotal * discountPercent) / 100;
-  const total = Math.max(0, subtotal - discountAmount);
-  const balanceDue = Math.max(0, total - paidAmount);
+  const safeSubtotal = Number(subtotal) || 0;
+  const safeDiscountPercent = Number(discountPercent) || 0;
+  const safePaidAmount = Number(paidAmount) || 0;
+  const discountAmount = Math.round((safeSubtotal * safeDiscountPercent) / 100);
+  const total = Math.max(0, safeSubtotal - discountAmount);
+  const balanceDue = Math.max(0, total - safePaidAmount);
 
   const handlePrint = () => {
+    document.body.classList.add('kin-printing-modal');
+    const cleanup = () => {
+      document.body.classList.remove('kin-printing-modal');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
     window.print();
+    setTimeout(cleanup, 1500);
   };
 
   const handleWhatsAppShare = () => {
     const text = isAr
-      ? `مرحباً ${clientName}،\nفاتورة / عرض سعر من استوديو KIN Media Production (الكوربة):\nرقم الفاتورة: ${invoiceNumber}\nالخدمة: ${serviceTitle}\nالإجمالي: ${total.toLocaleString()} ج.م\nالمدفوع / العربون: ${paidAmount.toLocaleString()} ج.م\nالمتبقي: ${balanceDue.toLocaleString()} ج.م\nللاستفسار: ${COMPANY_INFO.phones[0]}`
-      : `Hello ${clientName},\nInvoice from KIN Media Production (Korba):\nInvoice #: ${invoiceNumber}\nService: ${serviceTitle}\nTotal: EGP ${total.toLocaleString()}\nPaid: EGP ${paidAmount.toLocaleString()}\nBalance Due: EGP ${balanceDue.toLocaleString()}`;
+      ? `مرحباً ${clientName}،\nفاتورة / عرض سعر من استوديو KIN Media Production (الكوربة):\nرقم الفاتورة: ${invoiceNumber}\nالخدمة: ${serviceTitle}\nالإجمالي: ${total.toLocaleString()} ج.م\nالمدفوع / العربون: ${safePaidAmount.toLocaleString()} ج.م\nالمتبقي: ${balanceDue.toLocaleString()} ج.م\nللاستفسار: ${COMPANY_INFO.phones[0]}`
+      : `Hello ${clientName},\nInvoice from KIN Media Production (Korba):\nInvoice #: ${invoiceNumber}\nService: ${serviceTitle}\nTotal: EGP ${total.toLocaleString()}\nPaid: EGP ${safePaidAmount.toLocaleString()}\nBalance Due: EGP ${balanceDue.toLocaleString()}`;
 
     const cleanPhone = clientPhone.replace(/\D/g, '');
     const waUrl = cleanPhone
@@ -54,14 +80,14 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
     window.open(waUrl, '_blank');
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="invoice-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
+      className="kin-print-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
     >
-      <div className="relative w-full max-w-2xl bg-white dark:bg-[#181615] border border-neutral-200 dark:border-neutral-800 rounded-3xl shadow-2xl p-6 sm:p-8 my-8 text-neutral-900 dark:text-white print:p-0 print:border-none print:shadow-none">
+      <div className="kin-print-card relative w-full max-w-2xl bg-white dark:bg-[#181615] border border-neutral-200 dark:border-neutral-800 rounded-3xl shadow-2xl p-6 sm:p-8 my-8 text-neutral-900 dark:text-white print:p-0 print:my-0 print:border-none print:shadow-none">
         
         {/* Top Action Bar (hidden when printing) */}
         <div className="flex items-center justify-between gap-3 pb-4 mb-6 border-b border-neutral-200 dark:border-neutral-800 print:hidden">
@@ -74,6 +100,7 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={handlePrint}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-xs font-bold transition-colors cursor-pointer"
             >
@@ -82,6 +109,7 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={handleWhatsAppShare}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
             >
@@ -90,9 +118,10 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={onClose}
               aria-label={isAr ? 'إغلاق' : 'Close'}
-              className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+              className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -100,7 +129,7 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
         </div>
 
         {/* Printable Invoice Sheet */}
-        <div className="space-y-6">
+        <div className="space-y-6 print:space-y-4">
           
           {/* Header */}
           <div className="flex items-start justify-between gap-4">
@@ -130,7 +159,7 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
           </div>
 
           {/* Client & Studio Details Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-900/50 border border-neutral-200 dark:border-neutral-800 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-4 p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-900/50 border border-neutral-200 dark:border-neutral-800 text-xs">
             <div>
               <div className="font-bold text-neutral-400 uppercase tracking-wider mb-2">
                 {isAr ? 'بيانات العميل / السادة:' : 'Billed To:'}
@@ -140,22 +169,37 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
                 placeholder={isAr ? 'اسم العميل / الشركة' : 'Client / Company Name'}
-                className="w-full font-bold text-sm bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none focus:border-[#C82626] py-0.5 mb-1.5"
+                className="w-full font-bold text-sm bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none focus:border-[#C82626] py-0.5 mb-1.5 print:hidden"
               />
+              <div className="hidden print:block font-bold text-sm text-neutral-900 mb-1">
+                {clientName || (isAr ? 'عميل استوديو KIN' : 'KIN Studio Client')}
+              </div>
+
               <input
                 type="text"
                 value={clientPhone}
                 onChange={(e) => setClientPhone(e.target.value)}
                 placeholder={isAr ? 'رقم الهاتف / واتساب' : 'Phone / WhatsApp'}
-                className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none focus:border-[#C82626] py-0.5 mb-1"
+                className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none focus:border-[#C82626] py-0.5 mb-1 print:hidden"
               />
+              {clientPhone && (
+                <div className="hidden print:block font-mono text-neutral-600 mb-0.5">
+                  {clientPhone}
+                </div>
+              )}
+
               <input
                 type="email"
                 value={clientEmail}
                 onChange={(e) => setClientEmail(e.target.value)}
                 placeholder={isAr ? 'البريد الإلكتروني' : 'Email Address'}
-                className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none focus:border-[#C82626] py-0.5"
+                className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none focus:border-[#C82626] py-0.5 print:hidden"
               />
+              {clientEmail && (
+                <div className="hidden print:block font-mono text-neutral-600">
+                  {clientEmail}
+                </div>
+              )}
             </div>
 
             <div>
@@ -169,13 +213,14 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
                 {isAr ? COMPANY_INFO.address.ar : COMPANY_INFO.address.en}
               </div>
               <div className="text-neutral-500 mt-1">
-                طريقة الدفع: <span className="font-bold text-neutral-700 dark:text-neutral-300">{paymentMethod}</span>
+                {isAr ? 'طريقة الدفع: ' : 'Payment Method: '}
+                <span className="font-bold text-neutral-700 dark:text-neutral-300">{paymentMethod}</span>
               </div>
             </div>
           </div>
 
           {/* Line Items Table */}
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto print:overflow-visible">
             <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-400 uppercase tracking-wider font-bold">
@@ -190,22 +235,33 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
                       type="text"
                       value={serviceTitle}
                       onChange={(e) => setServiceTitle(e.target.value)}
-                      className="w-full font-bold text-sm bg-transparent focus:outline-none focus:underline"
+                      className="w-full font-bold text-sm bg-transparent focus:outline-none focus:underline print:hidden"
                     />
+                    <div className="hidden print:block font-bold text-sm text-neutral-900">
+                      {serviceTitle}
+                    </div>
                     <textarea
                       rows={2}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      className="w-full text-xs text-neutral-500 dark:text-neutral-400 bg-transparent focus:outline-none mt-1 resize-none"
+                      className="w-full text-xs text-neutral-500 dark:text-neutral-400 bg-transparent focus:outline-none mt-1 resize-none print:hidden"
                     />
+                    {notes && (
+                      <div className="hidden print:block text-xs text-neutral-600 mt-1 whitespace-pre-line">
+                        {notes}
+                      </div>
+                    )}
                   </td>
-                  <td className="py-3 text-end font-bold text-sm">
+                  <td className="py-3 text-end font-bold text-sm align-top">
                     <input
                       type="number"
                       value={subtotal}
                       onChange={(e) => setSubtotal(Number(e.target.value))}
-                      className="w-24 text-end font-bold bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none focus:border-[#C82626]"
+                      className="w-24 text-end font-bold bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none focus:border-[#C82626] print:hidden"
                     />
+                    <span className="hidden print:inline font-mono font-bold text-neutral-900">
+                      {safeSubtotal.toLocaleString()}
+                    </span>
                   </td>
                 </tr>
               </tbody>
@@ -217,12 +273,12 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
             <div className="flex justify-between w-64 text-neutral-500">
               <span>{isAr ? 'المبلغ الفرعي:' : 'Subtotal:'}</span>
               <span className="font-mono font-bold text-neutral-800 dark:text-neutral-200">
-                {subtotal.toLocaleString()} EGP
+                {safeSubtotal.toLocaleString()} EGP
               </span>
             </div>
 
-            <div className="flex items-center justify-between w-64 text-neutral-500">
-              <span>{isAr ? 'خصم (%):' : 'Discount (%):'}</span>
+            <div className={`flex items-center justify-between w-64 text-neutral-500 ${safeDiscountPercent === 0 ? 'print:hidden' : ''}`}>
+              <span>{isAr ? `خصم (${safeDiscountPercent}%):` : `Discount (${safeDiscountPercent}%):`}</span>
               <div className="flex items-center gap-1">
                 <input
                   type="number"
@@ -230,7 +286,7 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
                   max="100"
                   value={discountPercent}
                   onChange={(e) => setDiscountPercent(Number(e.target.value))}
-                  className="w-12 text-end bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none"
+                  className="w-12 text-end bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none print:hidden"
                 />
                 <span className="font-mono text-red-500">
                   -{discountAmount.toLocaleString()} EGP
@@ -251,8 +307,11 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
                 type="number"
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(Number(e.target.value))}
-                className="w-24 text-end bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none font-bold text-green-600"
+                className="w-24 text-end bg-transparent border-b border-neutral-300 dark:border-neutral-700 focus:outline-none font-bold text-green-600 print:hidden"
               />
+              <span className="hidden print:inline font-mono font-bold text-green-600">
+                {safePaidAmount.toLocaleString()} EGP
+              </span>
             </div>
 
             <div className="flex justify-between w-64 text-sm font-bold text-neutral-900 dark:text-white bg-neutral-100 dark:bg-neutral-800/70 p-2 rounded-xl">
@@ -273,6 +332,7 @@ export const InvoiceGeneratorModal: React.FC<InvoiceGeneratorModalProps> = ({
         </div>
 
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

@@ -20,6 +20,7 @@ googleProvider.setCustomParameters({
 export const MASTER_ADMIN_EMAILS = [
   'minakhairat96@gmail.com',
   'minakhairat1@gmail.com',
+  'minakhairat2@gmail.com',
   'kero@kin-media-production.com',
   'keromaged582@gmail.com',
   'kenmediaproduction1@gmail.com',

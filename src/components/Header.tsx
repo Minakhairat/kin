@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { COMPANY_INFO } from '../data/content';
 import { Language, Theme } from '../types';
 import { Menu, X, PhoneCall, Calendar, Sun, Moon, LogIn, ShieldCheck, Film, User as UserIcon } from 'lucide-react';
@@ -26,6 +26,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenClientPortal,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
   const { user, isAdmin } = useAuth();
 
   const navLinks = [
@@ -37,12 +38,40 @@ export const Header: React.FC<HeaderProps> = ({
     { href: '#contact', label: lang === 'ar' ? 'تواصل معنا' : 'Contact' },
   ];
 
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string, closeMobile = false) => {
+    e.preventDefault();
+    if (closeMobile) {
+      setMobileMenuOpen(false);
+    }
+
+    if (href === '#') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const targetId = href.replace('#', '');
+    const performScroll = () => {
+      const target = document.getElementById(targetId);
+      if (!target) return;
+      const headerHeight = headerRef.current?.getBoundingClientRect().height || 96;
+      const top = target.getBoundingClientRect().top + window.scrollY - headerHeight;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      window.history.replaceState(null, '', href);
+    };
+
+    if (closeMobile) {
+      requestAnimationFrame(() => requestAnimationFrame(performScroll));
+    } else {
+      performScroll();
+    }
+  };
+
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#141211]/95 backdrop-blur-md border-b border-black/8 dark:border-white/10 transition-colors duration-300">
+    <header ref={headerRef} className="sticky top-0 z-40 bg-white/95 dark:bg-[#141211]/95 backdrop-blur-md border-b border-black/8 dark:border-white/10 transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-24 flex items-center justify-between gap-4 lg:gap-8">
         
         {/* Zone 1: Brand Wordmark & Logo (Crisp light/dark auto-switching) */}
-        <a href="#" className="flex items-center gap-3 shrink-0 group py-2">
+        <a href="#" onClick={(e) => handleNavClick(e, '#')} className="flex items-center gap-3 shrink-0 group py-2">
           {/* Light Mode Logo (transparent, black typography with red dot) */}
           <img
             src={COMPANY_INFO.logo}
@@ -65,6 +94,7 @@ export const Header: React.FC<HeaderProps> = ({
             <a
               key={link.href}
               href={link.href}
+              onClick={(e) => handleNavClick(e, link.href)}
               className="hover:text-[#C82626] dark:hover:text-[#C82626] transition-colors whitespace-nowrap shrink-0 relative py-1 after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-0 after:h-[2px] after:bg-[#C82626] hover:after:w-full after:transition-all after:duration-200"
             >
               {link.label}
@@ -200,7 +230,7 @@ export const Header: React.FC<HeaderProps> = ({
               <a
                 key={link.href}
                 href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={(e) => handleNavClick(e, link.href, true)}
                 className="text-base font-medium text-[#141211] dark:text-white hover:text-[#C82626] dark:hover:text-[#C82626] transition-colors py-2 border-b border-black/5 dark:border-white/5"
               >
                 {link.label}

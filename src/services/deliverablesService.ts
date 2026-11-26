@@ -212,13 +212,8 @@ export function subscribeAllDeliverables(
     q,
     (snap) => {
       const items: DeliverableItem[] = snap.docs.map((d) => d.data() as DeliverableItem);
-      if (items.length > 0) {
-        localStorage.setItem(LOCAL_DELIVERABLES_KEY, JSON.stringify(items));
-        onUpdate(items);
-      } else {
-        const cached = getLocalDeliverables();
-        onUpdate(cached);
-      }
+      localStorage.setItem(LOCAL_DELIVERABLES_KEY, JSON.stringify(items));
+      onUpdate(items);
     },
     (err) => {
       console.warn('subscribeAllDeliverables notice (using local storage fallback):', err);
@@ -380,9 +375,9 @@ export async function deleteDeliverable(id: string): Promise<void> {
  */
 export function subscribeRevisions(
   deliverableId: string,
-  onUpdate: (revs: RevisionItem[]) => void
+  onUpdate: (revs: RevisionItem[]) => void,
+  onError?: (err: unknown) => void
 ): Unsubscribe {
-  const path = `deliverables/${deliverableId}/revisions`;
   const q = query(collection(db, 'deliverables', deliverableId, 'revisions'));
 
   return onSnapshot(
@@ -393,7 +388,8 @@ export function subscribeRevisions(
       onUpdate(items);
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, path);
+      console.warn('subscribeRevisions notice:', err);
+      if (onError) onError(err);
     }
   );
 }

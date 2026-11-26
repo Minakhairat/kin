@@ -42,14 +42,16 @@ export function subscribeCoupons(
 export async function saveCoupon(
   coupon: Omit<CouponCodeItem, 'id' | 'createdAt'> & { id?: string }
 ): Promise<string> {
-  const id = coupon.id || `cpn_${coupon.code.trim().toUpperCase()}`;
+  const cleanCode = coupon.code.trim().toUpperCase();
+  const safeSlug = cleanCode.replace(/[^A-Z0-9_-]/g, '_');
+  const id = coupon.id || `cpn_${safeSlug || Date.now()}`;
   const path = `${COUPONS_COLLECTION}/${id}`;
   const now = new Date().toISOString();
 
   const payload: CouponCodeItem = cleanForFirestore({
     ...coupon,
     id,
-    code: coupon.code.trim().toUpperCase(),
+    code: cleanCode,
     createdAt: (coupon as any).createdAt || now,
   });
 

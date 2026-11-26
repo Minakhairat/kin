@@ -57,14 +57,8 @@ export function subscribePackagesCMS(
         snapshot.forEach((d) => {
           list.push(d.data() as PackageCMSItem);
         });
-        if (list.length > 0) {
-          localStorage.setItem(LOCAL_PACKAGES_KEY, JSON.stringify(list));
-          onData(list);
-        } else {
-          // If empty in remote, pass local cached if available
-          const local = getLocalPackages();
-          onData(local.length > 0 ? local : []);
-        }
+        localStorage.setItem(LOCAL_PACKAGES_KEY, JSON.stringify(list));
+        onData(list);
       },
       (error) => {
         if (onError) onError(error);

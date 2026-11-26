@@ -14,7 +14,8 @@ import {
   Clock,
   ArrowUpRight,
   ArrowDownRight,
-  Filter
+  Filter,
+  AlertCircle
 } from 'lucide-react';
 import {
   Language,
@@ -70,6 +71,7 @@ export const AdminFinancialsTab: React.FC<AdminFinancialsTabProps> = ({ lang }) 
   const [expInvoiceRef, setExpInvoiceRef] = useState('');
 
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubExp = subscribeExpenses(setExpenses);
@@ -120,10 +122,12 @@ export const AdminFinancialsTab: React.FC<AdminFinancialsTabProps> = ({ lang }) 
       setTxClientName('');
       setTxClientPhone('');
       setTxNotes('');
+      setActionError(null);
       setActionSuccess(isAr ? 'تم تسجيل دفعة الإيراد بنجاح' : 'Revenue transaction recorded');
       setTimeout(() => setActionSuccess(null), 3000);
     } catch (err: unknown) {
       console.error(err);
+      setActionError(isAr ? 'تعذر حفظ الإيراد في قاعدة البيانات، يرجى التحقق من الصلاحيات.' : 'Failed to save revenue transaction.');
     }
   };
 
@@ -146,10 +150,12 @@ export const AdminFinancialsTab: React.FC<AdminFinancialsTabProps> = ({ lang }) 
       setExpTitle('');
       setExpNotes('');
       setExpInvoiceRef('');
+      setActionError(null);
       setActionSuccess(isAr ? 'تم تسجيل المصروف بنجاح' : 'Expense recorded');
       setTimeout(() => setActionSuccess(null), 3000);
     } catch (err: unknown) {
       console.error(err);
+      setActionError(isAr ? 'تعذر حفظ المصروف في قاعدة البيانات، يرجى التحقق من الصلاحيات.' : 'Failed to save expense.');
     }
   };
 
@@ -201,6 +207,13 @@ export const AdminFinancialsTab: React.FC<AdminFinancialsTabProps> = ({ lang }) 
         <div className="p-3 rounded-xl bg-green-500/10 border border-green-500/20 text-green-600 text-xs font-bold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4" />
           <span>{actionSuccess}</span>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 text-xs font-bold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4" />
+          <span>{actionError}</span>
         </div>
       )}
 

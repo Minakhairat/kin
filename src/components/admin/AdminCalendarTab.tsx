@@ -47,6 +47,7 @@ export const AdminCalendarTab: React.FC<AdminCalendarTabProps> = ({ lang }) => {
   const [notes, setNotes] = useState('');
 
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     const unsub = subscribeBookings((list) => {
@@ -78,10 +79,12 @@ export const AdminCalendarTab: React.FC<AdminCalendarTabProps> = ({ lang }) => {
       setClientName('');
       setClientPhone('');
       setNotes('');
+      setActionError(null);
       setActionSuccess(isAr ? 'تم تأكيد حجز موعد الاستوديو بنجاح' : 'Studio session booked and confirmed');
       setTimeout(() => setActionSuccess(null), 3000);
     } catch (err: unknown) {
       console.error(err);
+      setActionError(isAr ? 'تعذر حفظ الحجز في قاعدة البيانات.' : 'Failed to save booking.');
     }
   };
 
@@ -91,18 +94,22 @@ export const AdminCalendarTab: React.FC<AdminCalendarTabProps> = ({ lang }) => {
     deposit?: boolean
   ) => {
     try {
+      setActionError(null);
       await updateBookingStatus(id, status, deposit);
     } catch (err: unknown) {
       console.error(err);
+      setActionError(isAr ? 'تعذر تحديث حالة الحجز.' : 'Failed to update booking status.');
     }
   };
 
   const handleDelete = async (id: string) => {
     setConfirmDeleteId(null);
     try {
+      setActionError(null);
       await deleteBooking(id);
     } catch (err: unknown) {
       console.error(err);
+      setActionError(isAr ? 'تعذر حذف الحجز.' : 'Failed to delete booking.');
     }
   };
 
@@ -147,6 +154,13 @@ export const AdminCalendarTab: React.FC<AdminCalendarTabProps> = ({ lang }) => {
         <div className="p-3 rounded-xl bg-green-500/10 border border-green-500/20 text-green-600 text-xs font-bold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4" />
           <span>{actionSuccess}</span>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 text-xs font-bold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4" />
+          <span>{actionError}</span>
         </div>
       )}
 

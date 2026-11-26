@@ -218,17 +218,24 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
   const handleDeletePkg = async (id: string, name: string) => {
     setConfirmDeleteId(null);
     try {
-      // Mark as inactive or delete doc
-      await savePackageCMS({
-        id,
-        category: 'podcasts',
-        nameAr: name,
-        nameEn: name,
-        priceEGP: 0,
-        isActive: false,
-      });
-      await deletePackageCMS(id);
-      notify('success', isAr ? 'تم حذف الباقة' : 'Package deleted');
+      const isStatic = staticPackages.some((s) => s.id === id);
+      if (isStatic) {
+        const existingPkg = mergedPackages.find((p) => p.id === id);
+        await savePackageCMS({
+          ...(existingPkg || {
+            id,
+            category: 'podcasts',
+            nameAr: name,
+            nameEn: name,
+            priceEGP: 0,
+          }),
+          isActive: false,
+        });
+        notify('success', isAr ? 'تم إخفاء الباقة الأساسية من الموقع' : 'Built-in package hidden from site');
+      } else {
+        await deletePackageCMS(id);
+        notify('success', isAr ? 'تم حذف الباقة' : 'Package deleted');
+      }
     } catch (err: unknown) {
       console.error(err);
       notify('error', isAr ? 'تعذر حذف الباقة' : 'Failed to delete package');
@@ -315,6 +322,7 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
       notify('success', !currentActive ? (isAr ? 'تم تفعيل الكوبون' : 'Coupon activated') : (isAr ? 'تم تعطيل / إنهاء صلاحية الكوبون' : 'Coupon deactivated'));
     } catch (err: unknown) {
       console.error(err);
+      notify('error', isAr ? 'تعذر تحديث حالة الكوبون' : 'Failed to update coupon status');
     }
   };
 
@@ -325,6 +333,7 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
       notify('success', isAr ? 'تم حذف الكوبون' : 'Coupon deleted');
     } catch (err: unknown) {
       console.error(err);
+      notify('error', isAr ? 'تعذر حذف الكوبون' : 'Failed to delete coupon');
     }
   };
 

@@ -84,14 +84,21 @@ export default function App() {
     setIsBookingModalOpen(true);
   };
 
+  const scrollToSectionById = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const headerEl = document.querySelector('header');
+    const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 96;
+    const top = el.getBoundingClientRect().top + window.scrollY - headerHeight;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  };
+
   const handleSelectServiceFromOverview = (category: 'podcasts' | 'reels' | 'commercials') => {
     if (category === 'commercials') {
-      const el = document.getElementById('contact');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
+      scrollToSectionById('contact');
     } else {
       setPricingCategory(category);
-      const el = document.getElementById('pricing');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
+      scrollToSectionById('pricing');
     }
   };
 
@@ -101,10 +108,7 @@ export default function App() {
       {/* Top Dynamic Promotion Banner */}
       <PromoBanner
         lang={lang}
-        onExplorePricing={() => {
-          const el = document.getElementById('pricing');
-          el?.scrollIntoView({ behavior: 'smooth' });
-        }}
+        onExplorePricing={() => scrollToSectionById('pricing')}
       />
 
       {/* 3-Zone Clean Header with Portal Access */}

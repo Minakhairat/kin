@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Film,
@@ -714,29 +715,30 @@ export const ClientPortalModal: React.FC<ClientPortalModalProps> = ({
         </div>
 
         {/* Certified Delivery Receipt Modal */}
-        {isReceiptModalOpen && selectedDeliverable && (
+        {isReceiptModalOpen && selectedDeliverable && createPortal(
           <div
-            className="fixed inset-0 z-60 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in"
+            className="kin-print-modal fixed inset-0 z-60 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in"
             onClick={() => setIsReceiptModalOpen(false)}
           >
             <div
-              className="relative w-full max-w-lg bg-white dark:bg-[#181514] rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6 border border-black/10 dark:border-white/10"
+              className="kin-print-card relative w-full max-w-lg bg-white dark:bg-[#181514] rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6 border border-black/10 dark:border-white/10"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between pb-4 border-b border-black/10 dark:border-white/10">
                 <img
                   src={COMPANY_INFO.logoDark}
                   alt="Kin Media Production"
-                  className="h-10 w-auto object-contain hidden dark:block"
+                  className="h-10 w-auto object-contain hidden dark:block print:hidden"
                 />
                 <img
                   src={COMPANY_INFO.logo}
                   alt="Kin Media Production"
-                  className="h-10 w-auto object-contain dark:hidden"
+                  className="h-10 w-auto object-contain dark:hidden print:block"
                 />
                 <button
+                  type="button"
                   onClick={() => setIsReceiptModalOpen(false)}
-                  className="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                  className="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer print:hidden"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -779,9 +781,19 @@ export const ClientPortalModal: React.FC<ClientPortalModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2">
+              <div className="flex items-center justify-between pt-2 print:hidden">
                 <button
-                  onClick={() => window.print()}
+                  type="button"
+                  onClick={() => {
+                    document.body.classList.add('kin-printing-modal');
+                    const cleanup = () => {
+                      document.body.classList.remove('kin-printing-modal');
+                      window.removeEventListener('afterprint', cleanup);
+                    };
+                    window.addEventListener('afterprint', cleanup);
+                    window.print();
+                    setTimeout(cleanup, 1500);
+                  }}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C82626] text-white text-xs font-bold hover:bg-[#a51e1e] cursor-pointer shadow-md"
                 >
                   <Printer className="w-4 h-4" />
@@ -789,6 +801,7 @@ export const ClientPortalModal: React.FC<ClientPortalModalProps> = ({
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => setIsReceiptModalOpen(false)}
                   className="px-4 py-2.5 rounded-xl bg-black/5 dark:bg-white/10 text-xs font-semibold cursor-pointer"
                 >
@@ -796,7 +809,8 @@ export const ClientPortalModal: React.FC<ClientPortalModalProps> = ({
                 </button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </div>
     </div>

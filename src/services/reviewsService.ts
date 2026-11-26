@@ -2,12 +2,13 @@ import {
   collection,
   doc,
   setDoc,
+  updateDoc,
   deleteDoc,
   query,
   where,
   onSnapshot,
 } from 'firebase/firestore';
-import { db, cleanForFirestore } from '../lib/firebase';
+import { db, cleanForFirestore, handleFirestoreError, OperationType } from '../lib/firebase';
 import { ReviewItem } from '../types';
 
 const REVIEWS_COLLECTION = 'reviews';
@@ -107,16 +108,14 @@ export async function submitReview(
     updatedAt: now,
   });
 
-  // Save to local cache immediately
-  const current = getLocalReviews();
-  saveLocalReviews([payload, ...current]);
-
+  const path = `${REVIEWS_COLLECTION}/${reviewId}`;
   try {
     await setDoc(doc(db, REVIEWS_COLLECTION, reviewId), payload);
+    const current = getLocalReviews();
+    saveLocalReviews([payload, ...current]);
     return reviewId;
   } catch (error) {
-    console.warn('submitReview saved to local cache due to firestore notice:', error);
-    return reviewId;
+    handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
 
@@ -152,15 +151,8 @@ export function subscribeApprovedReviews(
           }
         });
 
-        // Merge remote with local verified submissions
-        const local = getLocalReviews();
-        const mergedMap = new Map<string, ReviewItem>();
-        local.filter((r) => r.status === 'approved').forEach((r) => mergedMap.set(r.id, r));
-        remoteList.forEach((r) => mergedMap.set(r.id, r));
-
-        const finalList = Array.from(mergedMap.values());
-        finalList.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-        onData(finalList);
+        remoteList.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        onData(remoteList);
       },
       (error) => {
         console.warn('Public approved reviews listener notice:', error);
@@ -181,7 +173,6 @@ export function subscribeAllReviewsForAdmin(
   onData: (reviews: ReviewItem[]) => void,
   onError?: (err: unknown) => void
 ) {
-  // Immediately provide current local real reviews
   const currentLocal = getLocalReviews();
   onData(currentLocal);
 
@@ -205,15 +196,9 @@ export function subscribeAllReviewsForAdmin(
           }
         });
 
-        // Merge with local real reviews
-        const local = getLocalReviews();
-        const mergedMap = new Map<string, ReviewItem>();
-        local.forEach((r) => mergedMap.set(r.id, r));
-        remoteList.forEach((r) => mergedMap.set(r.id, r));
-        const list = Array.from(mergedMap.values());
-        list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-        saveLocalReviews(list);
-        onData(list);
+        remoteList.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        saveLocalReviews(remoteList);
+        onData(remoteList);
       },
       (error) => {
         console.warn('Admin reviews subscription notice:', error);
@@ -235,8 +220,8 @@ export async function updateReviewModeration(
   adminReply?: string
 ): Promise<void> {
   const now = new Date().toISOString();
+  const path = `${REVIEWS_COLLECTION}/${id}`;
 
-  // 1. Immediately update local cache so admin UI actions succeed instantly
   const updates: Partial<ReviewItem> = {
     status,
     updatedAt: now,
@@ -244,9 +229,6 @@ export async function updateReviewModeration(
   if (typeof isFeatured === 'boolean') updates.isFeatured = isFeatured;
   if (typeof adminReply === 'string') updates.adminReply = adminReply.trim();
 
-  updateLocalReviewItem(id, updates);
-
-  // 2. Sync to Firestore
   try {
     const docRef = doc(db, REVIEWS_COLLECTION, id);
     const cleanUpdates = cleanForFirestore({
@@ -255,9 +237,10 @@ export async function updateReviewModeration(
       ...(typeof adminReply === 'string' ? { adminReply: adminReply.trim() } : {}),
       updatedAt: now,
     });
-    await setDoc(docRef, cleanUpdates, { merge: true });
+    await updateDoc(docRef, cleanUpdates);
+    updateLocalReviewItem(id, updates);
   } catch (error) {
-    console.warn('updateReviewModeration saved locally (remote write notice):', error);
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -266,31 +249,27 @@ export async function updateReviewDetails(
   updates: Partial<Pick<ReviewItem, 'authorName' | 'comment' | 'authorProject' | 'rating' | 'serviceType'>>
 ): Promise<void> {
   const now = new Date().toISOString();
-
-  // 1. Immediately update local cache
+  const path = `${REVIEWS_COLLECTION}/${id}`;
   const cleanedUpdates = cleanForFirestore({
     ...updates,
     updatedAt: now,
   });
-  updateLocalReviewItem(id, cleanedUpdates);
 
-  // 2. Sync to Firestore
   try {
     const docRef = doc(db, REVIEWS_COLLECTION, id);
-    await setDoc(docRef, cleanedUpdates, { merge: true });
+    await updateDoc(docRef, cleanedUpdates);
+    updateLocalReviewItem(id, cleanedUpdates);
   } catch (error) {
-    console.warn('updateReviewDetails saved locally (remote write notice):', error);
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
 export async function deleteReview(id: string): Promise<void> {
-  // 1. Immediately remove from local cache
-  deleteLocalReviewItem(id);
-
-  // 2. Delete from Firestore
+  const path = `${REVIEWS_COLLECTION}/${id}`;
   try {
     await deleteDoc(doc(db, REVIEWS_COLLECTION, id));
+    deleteLocalReviewItem(id);
   } catch (error) {
-    console.warn('deleteReview removed locally (remote notice):', error);
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
