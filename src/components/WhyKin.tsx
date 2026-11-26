@@ -18,7 +18,7 @@ const iconMap: Record<string, React.ElementType> = {
 
 export const WhyKin: React.FC<WhyKinProps> = ({ lang }) => {
   return (
-    <section className="py-20 lg:py-28 bg-white dark:bg-[#141211] border-b border-black/8 dark:border-white/10 transition-colors duration-300">
+    <section className="pt-14 pb-20 lg:pt-16 lg:pb-24 bg-white dark:bg-[#141211] border-b border-black/8 dark:border-white/10 transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}

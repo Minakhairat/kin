@@ -1,8 +1,10 @@
 import React, { useState, useRef } from 'react';
 import { COMPANY_INFO } from '../data/content';
 import { Language, Theme } from '../types';
-import { Menu, X, PhoneCall, Calendar, Sun, Moon, LogIn, ShieldCheck, Film, User as UserIcon } from 'lucide-react';
+import { Menu, X, PhoneCall, Calendar, Sun, Moon, LogIn, ShieldCheck, Film } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { PWAInstallButton } from './PWAInstallButton';
+import { scrollToSection } from '../utils/scroll';
 
 interface HeaderProps {
   lang: Language;
@@ -49,13 +51,8 @@ export const Header: React.FC<HeaderProps> = ({
       return;
     }
 
-    const targetId = href.replace('#', '');
     const performScroll = () => {
-      const target = document.getElementById(targetId);
-      if (!target) return;
-      const headerHeight = headerRef.current?.getBoundingClientRect().height || 96;
-      const top = target.getBoundingClientRect().top + window.scrollY - headerHeight;
-      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      scrollToSection(href, headerRef.current);
       window.history.replaceState(null, '', href);
     };
 
@@ -68,7 +65,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header ref={headerRef} className="sticky top-0 z-40 bg-white/95 dark:bg-[#141211]/95 backdrop-blur-md border-b border-black/8 dark:border-white/10 transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-24 flex items-center justify-between gap-4 lg:gap-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-20 sm:h-24 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
         
         {/* Zone 1: Brand Wordmark & Logo (Crisp light/dark auto-switching) */}
         <a href="#" onClick={(e) => handleNavClick(e, '#')} className="flex items-center gap-3 shrink-0 group py-2">
@@ -76,14 +73,14 @@ export const Header: React.FC<HeaderProps> = ({
           <img
             src={COMPANY_INFO.logo}
             alt="Kin Media Production - KEEP IT NEAT"
-            className="h-12 sm:h-14 w-auto object-contain transition-transform duration-200 group-hover:scale-105 dark:hidden"
+            className="h-10 sm:h-14 w-auto object-contain transition-transform duration-200 group-hover:scale-105 dark:hidden"
             referrerPolicy="no-referrer"
           />
           {/* Dark Mode Logo (transparent, glowing white typography with vibrant red dot) */}
           <img
             src={COMPANY_INFO.logoDark}
             alt="Kin Media Production - KEEP IT NEAT"
-            className="h-12 sm:h-14 w-auto object-contain transition-transform duration-200 group-hover:scale-105 hidden dark:block"
+            className="h-10 sm:h-14 w-auto object-contain transition-transform duration-200 group-hover:scale-105 hidden dark:block"
             referrerPolicy="no-referrer"
           />
         </a>
@@ -102,8 +99,9 @@ export const Header: React.FC<HeaderProps> = ({
           ))}
         </nav>
 
-        {/* Zone 3: Actions (Deliverables Portal + Theme Switch + Lang Switch + CTA) */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        {/* Zone 3: Actions (Quick App Install + Portal + Theme + Lang + CTA) */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <PWAInstallButton lang={lang} variant="header" />
           
           {/* Client & Admin Portal Quick Access */}
           {user ? (
@@ -293,6 +291,8 @@ export const Header: React.FC<HeaderProps> = ({
               <span>{lang === 'ar' ? 'احجز استوديو الآن' : 'Book Studio Now'}</span>
             </button>
             
+            <PWAInstallButton lang={lang} variant="footer" className="w-full justify-center py-3 text-sm" />
+
             <a
               href={`https://wa.me/${COMPANY_INFO.whatsappNumbers[0]}`}
               target="_blank"

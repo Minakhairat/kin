@@ -14,6 +14,7 @@ import {
   Film,
   Camera,
 } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeroProps {
   lang: Language;
@@ -96,6 +97,8 @@ export const Hero: React.FC<HeroProps> = ({
                 <span>{lang === 'ar' ? 'صفحة إنستجرام الرسمية' : 'Official Instagram Page'}</span>
                 <ExternalLink className="w-3.5 h-3.5 text-[#141211]/50 dark:text-white/50" />
               </a>
+
+              <PWAInstallButton lang={lang} variant="hero" />
             </div>
 
             {/* Location & Studio Features Bar */}

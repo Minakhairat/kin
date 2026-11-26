@@ -107,12 +107,16 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
 
   // Base list merged from static items and CMS overrides
   const staticPackages = [...PODCAST_PACKAGES, ...REELS_PACKAGES];
-  
+
+  const categoryHasCmsFeatured = (category: ServiceCategory) =>
+    cmsPackages.some((c) => c.category === category && c.isPopular === true);
+
   // Combine static packages with CMS overrides + new custom packages in CMS
   const mergedPackages: PackageCMSItem[] = [
     ...staticPackages.map((s) => {
       const cms = cmsPackages.find((c) => c.id === s.id);
       if (cms) return cms;
+      const catHasCmsFeatured = categoryHasCmsFeatured(s.category);
       return {
         id: s.id,
         category: s.category,
@@ -120,16 +124,65 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
         nameEn: s.name,
         priceEGP: s.price,
         originalPriceEGP: s.originalPrice,
-        periodAr: s.duration,
-        highlightAr: s.highlight,
-        deliverablesAr: s.deliverables,
-        featuresAr: s.features,
+        periodAr: s.unitAr || s.period,
+        periodEn: s.unitEn || s.period,
+        highlightAr: s.highlightAr,
+        highlightEn: s.highlightEn,
+        deliverablesAr: s.deliverablesAr,
+        deliverablesEn: s.deliverablesEn,
+        featuresAr: s.featuresAr,
+        featuresEn: s.featuresEn,
         isActive: true,
-        isPopular: s.isPopular,
+        isPopular: catHasCmsFeatured ? false : !!s.recommended,
       } as PackageCMSItem;
     }),
     ...cmsPackages.filter((c) => !staticPackages.some((s) => s.id === c.id)),
   ];
+
+  const sanitizePkgForFirestore = (pkg: PackageCMSItem, overrides: Partial<PackageCMSItem> = {}): PackageCMSItem => {
+    const merged: PackageCMSItem = {
+      ...pkg,
+      ...overrides,
+    };
+    const safeNameAr = (merged.nameAr || merged.nameEn || 'Package').trim().slice(0, 150);
+    const safeNameEn = (merged.nameEn || merged.nameAr || 'Package').trim().slice(0, 150);
+    return {
+      ...merged,
+      nameAr: safeNameAr,
+      nameEn: safeNameEn,
+      priceEGP: Math.max(0, Number(merged.priceEGP) || 0),
+      originalPriceEGP:
+        merged.originalPriceEGP && Number(merged.originalPriceEGP) > 0
+          ? Number(merged.originalPriceEGP)
+          : undefined,
+      periodAr: merged.periodAr?.trim().slice(0, 120) || undefined,
+      periodEn: merged.periodEn?.trim().slice(0, 120) || undefined,
+      highlightAr: merged.highlightAr?.trim().slice(0, 200) || undefined,
+      highlightEn: merged.highlightEn?.trim().slice(0, 200) || undefined,
+      deliverablesAr: merged.deliverablesAr?.trim().slice(0, 500) || undefined,
+      deliverablesEn: merged.deliverablesEn?.trim().slice(0, 500) || undefined,
+      featuresAr:
+        merged.featuresAr && merged.featuresAr.length > 0
+          ? merged.featuresAr.map((f) => String(f).trim()).filter(Boolean).slice(0, 30)
+          : undefined,
+      featuresEn:
+        merged.featuresEn && merged.featuresEn.length > 0
+          ? merged.featuresEn.map((f) => String(f).trim()).filter(Boolean).slice(0, 30)
+          : undefined,
+      isActive: merged.isActive !== false,
+      isPopular: !!merged.isPopular,
+      updatedAt: new Date().toISOString(),
+    };
+  };
+
+  const clearOtherFeaturedInCategory = async (category: ServiceCategory, excludeId: string) => {
+    const othersToClear = mergedPackages.filter(
+      (p) => p.category === category && p.id !== excludeId && p.isPopular
+    );
+    await Promise.all(
+      othersToClear.map((other) => savePackageCMS(sanitizePkgForFirestore(other, { isPopular: false })))
+    );
+  };
 
   const handleOpenEditPkg = (pkg: PackageCMSItem) => {
     setEditingPkg(pkg);
@@ -155,23 +208,32 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
       nameEn: 'New Package',
       priceEGP: 12000,
       isActive: true,
+      isPopular: false,
     };
     handleOpenEditPkg(newTemplate);
   };
 
   const handleSavePackage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingPkg || !pkgNameAr.trim() || pkgPrice <= 0) return;
+    if (!editingPkg) return;
+    if (!pkgNameAr.trim()) {
+      notify('error', isAr ? 'يرجى إدخال اسم الباقة' : 'Please enter package name');
+      return;
+    }
+    if (Number(pkgPrice) < 0 || Number.isNaN(Number(pkgPrice))) {
+      notify('error', isAr ? 'يرجى إدخال سعر صحيح' : 'Please enter a valid price');
+      return;
+    }
 
     setIsSavingPkg(true);
     try {
       const features = pkgFeaturesText
         .split('\n')
         .map((f) => f.trim())
-        .filter((f) => f.length > 0);
+        .filter((f) => f.length > 0)
+        .slice(0, 30);
 
-      const payload: PackageCMSItem = {
-        id: editingPkg.id,
+      const payload = sanitizePkgForFirestore(editingPkg, {
         category: pkgCategory,
         nameAr: pkgNameAr.trim(),
         nameEn: pkgNameEn.trim() || pkgNameAr.trim(),
@@ -186,12 +248,19 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
         featuresAr: features.length > 0 ? features : undefined,
         isActive: pkgIsActive,
         isPopular: pkgIsPopular,
-        updatedAt: new Date().toISOString(),
-      };
+      });
 
+      if (pkgIsPopular) {
+        await clearOtherFeaturedInCategory(pkgCategory, editingPkg.id);
+      }
       await savePackageCMS(payload);
       setEditingPkg(null);
-      notify('success', isAr ? 'تم حفظ وتحديث جميع تفاصيل الباقة بنجاح!' : 'Package saved successfully!');
+      notify(
+        'success',
+        pkgIsPopular
+          ? (isAr ? 'تم حفظ الباقة وتعيينها كأفضل عرض حصرياً في قسمها!' : 'Package saved & set as exclusive Best Offer!')
+          : (isAr ? 'تم حفظ وتحديث جميع تفاصيل الباقة بنجاح!' : 'Package saved successfully!')
+      );
     } catch (err: unknown) {
       console.error(err);
       notify('error', isAr ? 'حدث خطأ أثناء حفظ الباقة' : 'Failed to save package');
@@ -200,13 +269,30 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
     }
   };
 
+  const handleSetBestOffer = async (pkg: PackageCMSItem) => {
+    const nextPopular = !pkg.isPopular;
+    try {
+      if (nextPopular) {
+        await clearOtherFeaturedInCategory(pkg.category, pkg.id);
+      }
+      await savePackageCMS(sanitizePkgForFirestore(pkg, { isPopular: nextPopular }));
+      notify(
+        'success',
+        nextPopular
+          ? (isAr ? `تم تعيين "${pkg.nameAr}" كأفضل عرض وإزالة الاختيار من الباقات الأخرى في نفس القسم` : `"${pkg.nameEn || pkg.nameAr}" set as Best Offer`)
+          : (isAr ? `تم إلغاء شارة أفضل عرض عن "${pkg.nameAr}"` : `Removed Best Offer from "${pkg.nameEn || pkg.nameAr}"`)
+      );
+    } catch (err: unknown) {
+      console.error(err);
+      notify('error', isAr ? 'تعذر تحديث اختيار أفضل عرض' : 'Failed to update Best Offer');
+    }
+  };
+
   const handleTogglePkgActive = async (pkg: PackageCMSItem) => {
     try {
-      const updated = {
-        ...pkg,
-        isActive: !pkg.isActive,
-        updatedAt: new Date().toISOString(),
-      };
+      const updated = sanitizePkgForFirestore(pkg, {
+        isActive: pkg.isActive === false,
+      });
       await savePackageCMS(updated);
       notify('success', updated.isActive ? (isAr ? 'تم تفعيل الباقة وإظهارها بالموقع' : 'Package activated') : (isAr ? 'تم إخفاء الباقة من الموقع' : 'Package hidden'));
     } catch (err: unknown) {
@@ -456,8 +542,8 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
                           {pkg.category}
                         </span>
                         {pkg.isPopular && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                            ★ {isAr ? 'الأكثر طلباً' : 'Popular'}
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                            ★ {isAr ? 'أفضل عرض' : 'Best Offer'}
                           </span>
                         )}
                         {pkg.isActive === false && (
@@ -510,8 +596,25 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
                 </div>
 
                 {/* Actions Toolbar */}
-                <div className="pt-3 border-t border-neutral-100 dark:border-neutral-800/80 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-neutral-100 dark:border-neutral-800/80 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleSetBestOffer(pkg)}
+                      title={
+                        pkg.isPopular
+                          ? (isAr ? 'إلغاء شارة أفضل عرض' : 'Remove Best Offer')
+                          : (isAr ? 'تعيين كأفضل عرض (يلغي السابق تلقائياً)' : 'Set as Best Offer')
+                      }
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                        pkg.isPopular
+                          ? 'bg-amber-500 text-white shadow-xs hover:bg-amber-600'
+                          : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-amber-500/15 hover:text-amber-600'
+                      }`}
+                    >
+                      ★ {pkg.isPopular ? (isAr ? 'أفضل عرض' : 'Best Offer') : (isAr ? 'اختر كأفضل عرض' : 'Set Best')}
+                    </button>
+
                     <button
                       onClick={() => handleTogglePkgActive(pkg)}
                       title={pkg.isActive !== false ? (isAr ? 'إخفاء من الموقع' : 'Hide') : (isAr ? 'إظهار بالموقع' : 'Show')}
@@ -551,7 +654,7 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-bold hover:opacity-90 shadow-sm transition-opacity cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'تعديل الباقة بالكامل' : 'Edit Specs'}</span>
+                    <span>{isAr ? 'تعديل' : 'Edit'}</span>
                   </button>
                 </div>
               </div>
@@ -1061,7 +1164,11 @@ export const AdminPricingCmsTab: React.FC<AdminPricingCmsTabProps> = ({ lang }) 
                     onChange={(e) => setPkgIsPopular(e.target.checked)}
                     className="w-4 h-4 text-[#C82626] rounded focus:ring-0"
                   />
-                  <span className="font-bold">{isAr ? 'تمييز كباقة مقترحة (Featured)' : 'Featured Recommendation'}</span>
+                  <span className="font-bold">
+                    {isAr
+                      ? 'تعيين كأفضل عرض (يلغي التحديد من أي عرض آخر في نفس القسم)'
+                      : 'Set as Best Offer (clears previous featured package in category)'}
+                  </span>
                 </label>
               </div>
             </div>

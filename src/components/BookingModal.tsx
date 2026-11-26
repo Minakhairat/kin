@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { COMPANY_INFO, PODCAST_PACKAGES, REELS_PACKAGES } from '../data/content';
-import { Language, BookingFormData, CouponCodeItem } from '../types';
-import { X, Send, CheckCircle2, Phone, MessageCircle, Tag, Check, AlertCircle } from 'lucide-react';
+import { Language, BookingFormData, CouponCodeItem, PackageCMSItem, PromotionItem } from '../types';
+import { X, CheckCircle2, MessageCircle, Tag, Check, AlertCircle } from 'lucide-react';
 import { validateCouponCode } from '../services/couponsService';
 import { createBookingRequest } from '../services/studioErpService';
+import { subscribePackagesCMS, subscribePromotions, isPromotionActive } from '../services/pricingCmsService';
 
 interface BookingModalProps {
   isOpen: boolean;
   initialPackageId?: string;
   initialAddons?: string[];
   calculatedTotal?: number;
+  claimedPromoId?: string | null;
   lang: Language;
   onClose: () => void;
 }
@@ -19,21 +21,104 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   initialPackageId,
   initialAddons = [],
   calculatedTotal,
+  claimedPromoId,
   lang,
   onClose,
 }) => {
   const isAr = lang === 'ar';
-  const allPackages = [...PODCAST_PACKAGES, ...REELS_PACKAGES];
-  
+
+  const [cmsPackages, setCmsPackages] = useState<PackageCMSItem[]>([]);
+  const [activePromos, setActivePromos] = useState<PromotionItem[]>([]);
+
+  useEffect(() => {
+    const unsubPkg = subscribePackagesCMS((pkgs) => setCmsPackages(pkgs || []));
+    const unsubPromo = subscribePromotions((promos) => setActivePromos(promos.filter(isPromotionActive)));
+    return () => {
+      unsubPkg();
+      unsubPromo();
+    };
+  }, []);
+
+  const claimedPromo = claimedPromoId ? activePromos.find((p) => p.id === claimedPromoId) || null : null;
+
+  const resolvePrice = (basePrice: number, category: string) => {
+    if (
+      claimedPromo &&
+      claimedPromo.discountPercent > 0 &&
+      (!claimedPromo.applicableCategory ||
+        claimedPromo.applicableCategory === 'all' ||
+        claimedPromo.applicableCategory === category)
+    ) {
+      return Math.round(basePrice * (1 - claimedPromo.discountPercent / 100));
+    }
+    return basePrice;
+  };
+
+  const mergedStatic = [...PODCAST_PACKAGES, ...REELS_PACKAGES]
+    .filter((s) => {
+      const cms = cmsPackages.find((c) => c.id === s.id);
+      return cms ? cms.isActive !== false : true;
+    })
+    .map((s) => {
+      const cms = cmsPackages.find((c) => c.id === s.id);
+      const rawPrice = cms ? cms.priceEGP : s.price;
+      return {
+        id: s.id,
+        category: s.category,
+        name: cms ? (isAr ? cms.nameAr : cms.nameEn || cms.nameAr) : s.name,
+        price: resolvePrice(rawPrice, s.category),
+        recommended: typeof cms?.isPopular === 'boolean' ? cms.isPopular : !!s.recommended,
+      };
+    });
+
+  const customCms = cmsPackages
+    .filter(
+      (c) =>
+        c.isActive !== false &&
+        !PODCAST_PACKAGES.some((p) => p.id === c.id) &&
+        !REELS_PACKAGES.some((p) => p.id === c.id)
+    )
+    .map((c) => ({
+      id: c.id,
+      category: c.category,
+      name: isAr ? c.nameAr : c.nameEn || c.nameAr,
+      price: resolvePrice(c.priceEGP, c.category),
+      recommended: !!c.isPopular,
+    }));
+
+  const allPackages = [...mergedStatic, ...customCms];
+
   const [formData, setFormData] = useState<BookingFormData>({
     fullName: '',
     phone: '',
-    service: initialPackageId?.startsWith('reels') ? 'reels' : 'podcasts',
+    service: initialPackageId?.startsWith('reels') ? 'reels' : initialPackageId === 'commercial' ? 'commercials' : 'podcasts',
     packageId: initialPackageId || 'podcast-doubleday',
     preferredDate: '',
     addons: initialAddons,
     notes: '',
   });
+
+  // Sync form state whenever modal opens with new preselected package/addons
+  useEffect(() => {
+    if (!isOpen) return;
+    const matched = allPackages.find((p) => p.id === initialPackageId);
+    const derivedService =
+      matched?.category ||
+      (initialPackageId?.startsWith('reels')
+        ? 'reels'
+        : initialPackageId === 'commercial'
+        ? 'commercials'
+        : 'podcasts');
+
+    setFormData((prev) => ({
+      ...prev,
+      service: derivedService,
+      packageId: initialPackageId || 'podcast-doubleday',
+      addons: initialAddons,
+    }));
+    setSubmitted(false);
+    setCouponError(null);
+  }, [isOpen, initialPackageId]);
 
   // Promo Code State
   const [couponInput, setCouponInput] = useState('');
@@ -49,7 +134,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   if (!isOpen) return null;
 
   const selectedPkg = allPackages.find((p) => p.id === formData.packageId);
-  const baseTotal = calculatedTotal || selectedPkg?.price || 15000;
+  const baseTotal =
+    calculatedTotal !== undefined && formData.packageId === initialPackageId
+      ? calculatedTotal
+      : selectedPkg?.price || 15000;
   const finalTotal = Math.max(0, baseTotal - discountAmount);
 
   const handleApplyCoupon = async (e?: React.FormEvent) => {
@@ -123,6 +211,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       // safe fallback for restricted iframe sandbox
     }
   };
+
+  const servicePackages = allPackages.filter((p) => p.category === formData.service);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
@@ -215,7 +305,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#141211] dark:text-white mb-1">
                     {isAr ? 'نوع الخدمة' : 'Service'}
@@ -224,10 +314,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     value={formData.service}
                     onChange={(e) => {
                       const s = e.target.value;
+                      const firstInCat = allPackages.find((p) => p.category === s);
                       setFormData({
                         ...formData,
                         service: s,
-                        packageId: s === 'podcasts' ? 'podcast-doubleday' : 'reels-pro',
+                        packageId:
+                          s === 'commercials'
+                            ? 'commercial'
+                            : firstInCat?.id || (s === 'podcasts' ? 'podcast-doubleday' : 'reels-pro'),
                       });
                       if (appliedCoupon) {
                         setDiscountAmount(0);
@@ -238,6 +332,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   >
                     <option value="podcasts">{isAr ? 'بودكاست ولقاءات' : 'Podcasts'}</option>
                     <option value="reels">{isAr ? 'ريلز شهرية' : 'Monthly Reels'}</option>
+                    <option value="commercials">{isAr ? 'إعلانات تجارية سينمائية' : 'Commercials'}</option>
                   </select>
                 </div>
 
@@ -256,19 +351,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     }}
                     className="w-full px-3 py-2.5 rounded-lg border border-black/15 dark:border-white/15 bg-white dark:bg-[#201D1B] text-[#141211] dark:text-white text-xs focus:outline-none focus:border-[#C82626]"
                   >
-                    {formData.service === 'podcasts' ? (
-                      <>
-                        <option value="podcast-solo">Solo ({isAr ? '10,000 ج' : '10,000 EGP'})</option>
-                        <option value="podcast-duo">Duo ({isAr ? '15,000 ج' : '15,000 EGP'})</option>
-                        <option value="podcast-doubleday">Double Day - {isAr ? 'المقترحة (24,000 ج)' : 'Recommended (24,000 EGP)'}</option>
-                        <option value="podcast-monthly">Monthly Show ({isAr ? '44,000 ج / شهر' : '44,000 EGP / mo'})</option>
-                      </>
+                    {formData.service === 'commercials' && servicePackages.length === 0 ? (
+                      <option value="commercial">
+                        {isAr ? 'إعلان سينمائي مخصص (عرض سعر)' : 'Cinematic Commercial (Quote)'}
+                      </option>
                     ) : (
-                      <>
-                        <option value="reels-basic">Basic ({isAr ? '12,000 ج / شهر' : '12,000 EGP / mo'})</option>
-                        <option value="reels-pro">Pro - {isAr ? 'المقترحة (15,000 ج / شهر)' : 'Recommended (15,000 EGP / mo)'}</option>
-                        <option value="reels-premium">Premium ({isAr ? '22,000 ج / شهر' : '22,000 EGP / mo'})</option>
-                      </>
+                      servicePackages.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                          {p.recommended ? (isAr ? ' ★ أفضل عرض' : ' ★ Best Offer') : ''} ({p.price.toLocaleString()}{' '}
+                          {isAr ? 'ج' : 'EGP'})
+                        </option>
+                      ))
                     )}
                   </select>
                 </div>

@@ -2,6 +2,8 @@ import React from 'react';
 import { COMPANY_INFO } from '../data/content';
 import { Language } from '../types';
 import { Instagram, Phone, MapPin, ArrowUp } from 'lucide-react';
+import { scrollToSection } from '../utils/scroll';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface FooterProps {
   lang: Language;
@@ -10,6 +12,12 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ lang }) => {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleAnchor = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    e.preventDefault();
+    scrollToSection(id);
+    window.history.replaceState(null, '', `#${id}`);
   };
 
   return (
@@ -36,6 +44,9 @@ export const Footer: React.FC<FooterProps> = ({ lang }) => {
                 ? 'ستوديو إنتاج محتوى متكامل في مصر الجديدة: فريق واحد بيخطط ويصور ويمنتج من الأول للآخر تحت سقف واحد.'
                 : 'All-in-one creative media production studio in Heliopolis: one team planning, shooting, and editing under one roof.'}
             </p>
+            <div className="pt-1">
+              <PWAInstallButton lang={lang} variant="footer" />
+            </div>
           </div>
 
           {/* Quick Links */}
@@ -45,27 +56,32 @@ export const Footer: React.FC<FooterProps> = ({ lang }) => {
             </h4>
             <ul className="space-y-2 text-xs text-white/60">
               <li>
-                <a href="#services" className="hover:text-white transition-colors">
+                <a href="#services" onClick={(e) => handleAnchor(e, 'services')} className="hover:text-white transition-colors">
                   {lang === 'ar' ? 'الخدمات المتخصصة' : 'Production Services'}
                 </a>
               </li>
               <li>
-                <a href="#pricing" className="hover:text-white transition-colors">
+                <a href="#pricing" onClick={(e) => handleAnchor(e, 'pricing')} className="hover:text-white transition-colors">
                   {lang === 'ar' ? 'الباكدجات والأسعار' : 'Packages & Pricing'}
                 </a>
               </li>
               <li>
-                <a href="#portfolio" className="hover:text-white transition-colors">
+                <a href="#portfolio" onClick={(e) => handleAnchor(e, 'portfolio')} className="hover:text-white transition-colors">
                   {lang === 'ar' ? 'إنستجرام KIN الرسمي' : 'Official KIN Instagram'}
                 </a>
               </li>
               <li>
-                <a href="#studio" className="hover:text-white transition-colors">
+                <a href="#reviews" onClick={(e) => handleAnchor(e, 'reviews')} className="hover:text-white transition-colors">
+                  {lang === 'ar' ? 'آراء العملاء' : 'Client Reviews'}
+                </a>
+              </li>
+              <li>
+                <a href="#studio" onClick={(e) => handleAnchor(e, 'studio')} className="hover:text-white transition-colors">
                   {lang === 'ar' ? 'عن الاستوديو والتجهيزات' : 'The Korba Studio'}
                 </a>
               </li>
               <li>
-                <a href="#contact" className="hover:text-white transition-colors">
+                <a href="#contact" onClick={(e) => handleAnchor(e, 'contact')} className="hover:text-white transition-colors">
                   {lang === 'ar' ? 'تواصل معنا وحجز جلسة' : 'Contact & Book'}
                 </a>
               </li>

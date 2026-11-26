@@ -22,6 +22,8 @@ import { ClientPortalModal } from './components/ClientPortalModal';
 import { PromoBanner } from './components/PromoBanner';
 import { ReviewsSection } from './components/ReviewsSection';
 import { ReviewSubmitModal } from './components/ReviewSubmitModal';
+import { OfflineIndicator } from './components/PWAInstallButton';
+import { scrollToSection } from './utils/scroll';
 
 export default function App() {
   const [lang, setLang] = useState<Language>('ar');
@@ -35,6 +37,7 @@ export default function App() {
     return 'light';
   });
   const [pricingCategory, setPricingCategory] = useState<'podcasts' | 'reels'>('podcasts');
+  const [claimedPromoId, setClaimedPromoId] = useState<string | null>(null);
   
   // Modals state
   const [activePosterModal, setActivePosterModal] = useState<'podcasts' | 'reels' | null>(null);
@@ -79,27 +82,26 @@ export default function App() {
 
   const handleOpenBooking = (pkgId?: string, customAddons?: string[], calculatedTotal?: number) => {
     if (pkgId) setBookingPkgId(pkgId);
-    if (customAddons) setBookingAddons(customAddons);
-    if (calculatedTotal) setBookingTotal(calculatedTotal);
+    setBookingAddons(customAddons || []);
+    setBookingTotal(calculatedTotal);
     setIsBookingModalOpen(true);
-  };
-
-  const scrollToSectionById = (id: string) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const headerEl = document.querySelector('header');
-    const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 96;
-    const top = el.getBoundingClientRect().top + window.scrollY - headerHeight;
-    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   };
 
   const handleSelectServiceFromOverview = (category: 'podcasts' | 'reels' | 'commercials') => {
     if (category === 'commercials') {
-      scrollToSectionById('contact');
+      scrollToSection('contact');
     } else {
       setPricingCategory(category);
-      scrollToSectionById('pricing');
+      scrollToSection('pricing');
     }
+  };
+
+  const handleClaimPromoFromBanner = (promoId: string, applicableCategory?: string) => {
+    setClaimedPromoId(promoId);
+    if (applicableCategory === 'podcasts' || applicableCategory === 'reels') {
+      setPricingCategory(applicableCategory);
+    }
+    scrollToSection('pricing');
   };
 
   return (
@@ -108,7 +110,8 @@ export default function App() {
       {/* Top Dynamic Promotion Banner */}
       <PromoBanner
         lang={lang}
-        onExplorePricing={() => scrollToSectionById('pricing')}
+        onExplorePricing={() => scrollToSection('pricing')}
+        onClaimPromo={handleClaimPromoFromBanner}
       />
 
       {/* 3-Zone Clean Header with Portal Access */}
@@ -147,6 +150,8 @@ export default function App() {
           onCategoryChange={setPricingCategory}
           onOpenBooking={handleOpenBooking}
           onViewPoster={(type) => setActivePosterModal(type)}
+          claimedPromoId={claimedPromoId}
+          onClaimPromo={setClaimedPromoId}
         />
 
         {/* Official KIN Instagram Portal */}
@@ -176,6 +181,9 @@ export default function App() {
       {/* Clean Minimalist Footer */}
       <Footer lang={lang} />
 
+      {/* Offline Status Toast */}
+      <OfflineIndicator lang={lang} />
+
       {/* Official Price Sheet Poster Modal */}
       {activePosterModal && (
         <PosterModal
@@ -191,6 +199,7 @@ export default function App() {
         initialPackageId={bookingPkgId}
         initialAddons={bookingAddons}
         calculatedTotal={bookingTotal}
+        claimedPromoId={claimedPromoId}
         lang={lang}
         onClose={() => setIsBookingModalOpen(false)}
       />

@@ -36,7 +36,7 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ lang, onOpenAddR
     : null;
 
   return (
-    <section id="reviews" className="py-20 bg-neutral-50/50 dark:bg-[#11100F] border-t border-neutral-200/80 dark:border-neutral-800/80 scroll-mt-24 relative overflow-hidden">
+    <section id="reviews" className="pt-12 pb-20 lg:pt-14 lg:pb-24 bg-neutral-50/50 dark:bg-[#11100F] border-t border-neutral-200/80 dark:border-neutral-800/80 scroll-mt-24 relative overflow-hidden">
       
       {/* Background Accent glow */}
       <div className="absolute top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-[#C82626]/5 rounded-full blur-3xl pointer-events-none" />

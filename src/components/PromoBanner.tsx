@@ -6,9 +6,10 @@ import { subscribePromotions, isPromotionActive } from '../services/pricingCmsSe
 interface PromoBannerProps {
   lang: Language;
   onExplorePricing: () => void;
+  onClaimPromo?: (promoId: string, applicableCategory?: string) => void;
 }
 
-export const PromoBanner: React.FC<PromoBannerProps> = ({ lang, onExplorePricing }) => {
+export const PromoBanner: React.FC<PromoBannerProps> = ({ lang, onExplorePricing, onClaimPromo }) => {
   const [activePromos, setActivePromos] = useState<PromotionItem[]>([]);
   const [isDismissed, setIsDismissed] = useState(false);
 
@@ -30,6 +31,14 @@ export const PromoBanner: React.FC<PromoBannerProps> = ({ lang, onExplorePricing
   const bannerText = isAr
     ? (promo.bannerTextAr || `خصم استثنائي ${promo.discountPercent}% على باقات الاستوديو لفترة محدودة`)
     : (promo.bannerTextEn || `Special ${promo.discountPercent}% OFF on studio packages for a limited time`);
+
+  const handleClaim = () => {
+    if (onClaimPromo) {
+      onClaimPromo(promo.id, promo.applicableCategory);
+    } else {
+      onExplorePricing();
+    }
+  };
 
   return (
     <aside aria-label={isAr ? "عرض ترويجي خاص" : "Special promotional offer"} className="relative z-40 bg-gradient-to-r from-[#9B1818] via-[#C82626] to-[#7D1111] text-white py-2.5 px-4 shadow-md transition-all duration-300">
@@ -63,7 +72,8 @@ export const PromoBanner: React.FC<PromoBannerProps> = ({ lang, onExplorePricing
         {/* Right CTA & Close */}
         <div className="flex items-center gap-3">
           <button
-            onClick={onExplorePricing}
+            type="button"
+            onClick={handleClaim}
             className="inline-flex items-center gap-1.5 text-xs font-bold underline underline-offset-4 hover:text-white/90 transition-colors cursor-pointer"
           >
             <span>{isAr ? 'احجز بالعرض الآن' : 'Claim Offer'}</span>
